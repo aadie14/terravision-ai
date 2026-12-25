@@ -25,8 +25,7 @@ water, not construction. It has not been validated on Indian ground truth."
 
 ## Demo 1c – live Sentinel-2 retrieval (needs internet; rehearse first)
 New Analysis → Fetch Sentinel-2 → Karnataka, Bengaluru Urban → Draw area (each side under 25 km) → Find candidate
-scenes → pick one per period → Preview and check images → Run change detection. This step has only been tested with
-a simulated catalogue, so try it before the evaluation and fall back to Demo 1 if it fails.
+scenes → pick one per period → Preview and check images → Run change detection. Tested with real imagery on 25 December (Devanahalli, March 2019 vs February 2025): preview took about 30 s and the analysis about 40 s. It depends on the network, so fall back to Demo 1 if it is slow.
 
 ## Demo 1b – second Indian location (optional)
 `demo_inputs\mumbai_t1.tif` and `mumbai_t2.tif` (no mask; dates 30-11-2015 and 19-03-2018). Shows Maharashtra,
