@@ -9,14 +9,17 @@ import type {
   BBox,
   EvaluationSummary,
   GeocodeResult,
+  Inspection,
   Health,
   ModelsResponse,
   Provider,
   Sample,
   SampleRun,
+  ScenePreview,
   SceneSearch,
   Stats,
   SystemInfo,
+  Region,
 } from './types'
 
 export class ApiError extends Error {
@@ -72,6 +75,13 @@ const json = (body: unknown): RequestInit => ({
 export interface UploadInput {
   t1: File
   t2: File
+  state?: string
+  district?: string
+  place?: string
+  pixelSizeM?: number
+  t1Date?: string
+  t2Date?: string
+  minRegionPixels?: number
   groundTruth?: File | null
   /** Omit to let the server pick the model that matches the imagery (and that model's threshold). */
   model?: string
@@ -98,8 +108,16 @@ export const api = {
   getAnalysis: (id: string) => request<AnalysisDetail>(`/api/analyses/${id}`),
   getResults: (id: string) => request<AnalysisResults>(`/api/analyses/${id}/results`),
   deleteAnalysis: (id: string) => request<void>(`/api/analyses/${id}`, { method: 'DELETE' }),
-  setThreshold: (id: string, threshold: number) =>
-    request<AnalysisResults>(`/api/analyses/${id}/threshold`, json({ threshold })),
+  setThreshold: (id: string, threshold: number, minRegionPixels?: number) =>
+    request<AnalysisResults>(`/api/analyses/${id}/threshold`,
+      json({ threshold, ...(minRegionPixels === undefined ? {} : { min_region_pixels: minRegionPixels }) })),
+
+  inspectPair: (t1: File, t2: File) => {
+    const form = new FormData()
+    form.append('t1', t1)
+    form.append('t2', t2)
+    return request<Inspection>('/api/analyses/inspect', { method: 'POST', body: form })
+  },
 
   uploadAnalysis: (input: UploadInput) => {
     const form = new FormData()
@@ -109,6 +127,13 @@ export const api = {
     if (input.model) form.append('model', input.model)
     if (input.threshold !== undefined) form.append('threshold', String(input.threshold))
     if (input.name) form.append('name', input.name)
+    if (input.state) form.append('state', input.state)
+    if (input.district) form.append('district', input.district)
+    if (input.place) form.append('place', input.place)
+    if (input.pixelSizeM) form.append('pixel_size_m', String(input.pixelSizeM))
+    if (input.t1Date) form.append('t1_date', input.t1Date)
+    if (input.t2Date) form.append('t2_date', input.t2Date)
+    if (input.minRegionPixels) form.append('min_region_pixels', String(input.minRegionPixels))
     return request<AnalysisDetail>('/api/analyses/upload', { method: 'POST', body: form })
   },
   analyseSample: (sampleId: string, model: string, threshold: number) =>
@@ -120,10 +145,15 @@ export const api = {
   runEvaluation: (threshold?: number) => request<SampleRun>('/api/evaluation', json({ threshold })),
 
   providers: () => request<{ providers: Provider[] }>('/api/satellite/providers'),
+  regions: () => request<{ india_only: boolean; regions: Region[] }>('/api/regions'),
+  boundaries: () => request<GeoJSON.FeatureCollection>('/api/regions/boundaries'),
+  districts: (state: string) => request<GeoJSON.FeatureCollection>(`/api/regions/${encodeURIComponent(state)}/districts`),
   geocode: (q: string) =>
     request<{ results: GeocodeResult[]; attribution: string }>(`/api/satellite/geocode?q=${encodeURIComponent(q)}`),
   searchScenes: (body: { provider: string; bbox: BBox; start: string; end: string; max_cloud_cover: number; limit: number }) =>
     request<SceneSearch>('/api/satellite/search', json(body)),
+  previewScenes: (body: { provider: string; bbox: BBox; t1_scene_id: string; t2_scene_id: string; state?: string }) =>
+    request<ScenePreview>('/api/satellite/preview', json(body)),
   retrieveScenes: (body: {
     provider: string
     bbox: BBox

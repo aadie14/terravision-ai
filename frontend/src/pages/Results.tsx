@@ -1,10 +1,12 @@
-import { Download, Layers, MapPin, RefreshCw, Repeat } from 'lucide-react'
+import { Download, FileText, Layers, MapPin, RefreshCw, Repeat } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { AnalysisTable } from '../components/AnalysisTable'
 import { CompareSlider } from '../components/CompareSlider'
 import { GeoMap } from '../components/maps'
+import { Disclosure } from '../components/Disclosure'
+import { LayerViewer } from '../components/LayerViewer'
 import { useMaskOverlay } from '../components/maskOverlay'
 import { useToast } from '../components/Toasts'
 import {
@@ -115,7 +117,7 @@ function WarningBlock({ detail }: { detail: AnalysisDetail }) {
   return warnings.length ? <div className="mt-4"><WarningList warnings={warnings} /></div> : null
 }
 
-type View = 'slider' | 'side' | 'overlay' | 'mask' | 'confidence' | 'truth' | 'map'
+type View = 'layers' | 'slider' | 'side' | 'overlay' | 'mask' | 'confidence' | 'uncertainty' | 'truth' | 'map'
 
 function ResultsView({ initial }: { initial: AnalysisResults }) {
   const navigate = useNavigate()
@@ -135,14 +137,19 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
   const has = (name: string) => analysis.artifacts.includes(name)
   const url = (name: string) => artifactUrl(id, name, version)
   const { overlay } = useMaskOverlay(url('mask'))
+  const polygons = useAsync<GeoJSON.FeatureCollection | null>(async () => {
+    if (!has('regions_geojson')) return null
+    const response = await fetch(url('regions_geojson'))
+    return response.ok ? ((await response.json()) as GeoJSON.FeatureCollection) : null
+  }, [id, version])
 
-  const applyThreshold = (value: number) => {
+  const applyThreshold = (value: number, minRegion?: number) => {
     setThreshold(value)
     if (debounce.current) clearTimeout(debounce.current)
     debounce.current = setTimeout(async () => {
       setUpdating(true)
       try {
-        const next = await api.setThreshold(id, value)
+        const next = await api.setThreshold(id, value, minRegion)
         setData(next)
         setVersion((v) => v + 1)
       } catch (err) {
@@ -156,13 +163,17 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
   useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current) }, [])
 
   const views = useMemo(() => {
-    const list: [View, string][] = [['slider', 'Before / after'], ['side', 'Side by side'], ['overlay', 'Overlay'], ['mask', 'Change mask'], ['confidence', 'Confidence']]
+    const list: [View, string][] = [['slider', 'Before / after'], ['layers', 'Layers and zoom'], ['side', 'Side by side'], ['overlay', 'Overlay'], ['mask', 'Change mask'], ['confidence', 'Confidence']]
+    if (has('uncertainty')) list.push(['uncertainty', 'Uncertainty'])
     if (results.has_ground_truth) list.push(['truth', 'Ground truth'])
     if (results.geospatial) list.push(['map', 'Map'])
     return list
-  }, [results.has_ground_truth, results.geospatial])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results.has_ground_truth, results.geospatial, analysis.artifacts])
 
   const stats = results.statistics
+  const changedM2 = results.geospatial ? results.geospatial.changed_area_m2
+    : analysis.inputs.pixel_size_m ? stats.changed_pixels * analysis.inputs.pixel_size_m ** 2 : null
   const warnings = analysis.inputs.warnings ?? []
 
   return (
@@ -184,25 +195,29 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
 
       {warnings.length > 0 && <div className="mb-4"><WarningList warnings={warnings} /></div>}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard label="Changed area" tone="accent" value={changedM2 === null ? 'n/a' : `${(changedM2 / 1e4).toFixed(2)} ha`}
+          hint={changedM2 === null ? 'needs georeferencing or a pixel size' : `${(changedM2 / 1e6).toFixed(4)} km² · predicted`} />
         <StatCard label="Changed pixels" tone="accent" value={`${stats.changed_percent.toFixed(2)}%`}
-          hint={`${num(stats.changed_pixels)} of ${num(stats.total_pixels)} px · ${num(stats.region_count)} regions`} />
-        <StatCard label="Inference time" value={seconds(results.inference.seconds)}
-          hint={`${results.inference.tiles} tiles · ${results.inference.device.toUpperCase()}${results.inference.amp ? ' · AMP' : ''}`} />
-        {results.metrics ? (
-          <>
-            <StatCard label="F1-score" tone="ok" value={pct(results.metrics.f1)} hint="vs ground truth (change class)" />
-            <StatCard label="IoU" tone="ok" value={pct(results.metrics.iou)} hint="intersection over union" />
-          </>
-        ) : (
-          <>
-            <StatCard label="Mean confidence" value={pct(stats.mean_probability_in_change, 1)} hint="mean probability inside predicted change" />
-            <StatCard label="Uncertain pixels" value={pct(stats.uncertain_fraction, 2)} hint="probability between 0.30 and 0.70" />
-          </>
-        )}
+          hint={`${num(stats.changed_pixels)} of ${num(stats.total_pixels)} analysed px`} />
+        <StatCard label="Detected regions" value={num(stats.region_count)}
+          hint={results.min_region_pixels ? `regions under ${results.min_region_pixels} px removed` : 'connected areas of change'} />
+        <StatCard label="Mean probability" value={pct(stats.mean_probability_in_change, 1)} hint="inside predicted change; not calibrated" />
+        <StatCard label="Location" value={<span className="text-base">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
+          hint={results.location ? `${results.location.primary_state} · from image coordinates` : analysis.inputs.location?.state ? `${analysis.inputs.location.state} · declared by user` : 'no georeferencing'} />
       </div>
+      {results.metrics && (
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <StatCard label="F1-score" tone="ok" value={pct(results.metrics.f1)} hint="vs the ground-truth mask you supplied" />
+          <StatCard label="IoU" tone="ok" value={pct(results.metrics.iou)} hint="intersection over union" />
+        </div>
+      )}
+      <p className="mt-2 text-xs text-ink-500">
+        {results.inference.tiles} tiles · {seconds(results.inference.seconds)} on {results.inference.device.toUpperCase()}
+        {results.metrics ? '' : ' · No ground-truth mask, so precision, recall, F1 and IoU are unavailable.'}
+      </p>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-5 space-y-5">
         <Card
           title="Visual comparison"
           action={updating ? <span className="flex items-center gap-1.5 text-xs text-ink-400"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />updating</span> : undefined}
@@ -217,6 +232,15 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             ))}
           </div>
 
+          {view === 'layers' && (
+            <LayerViewer key={version} before={url('t1')} after={url('t2')} layers={[
+              { key: 'overlay', label: 'Change overlay (red)', src: overlay ?? '', on: true, opacity },
+              { key: 'outline', label: 'Region boundaries', src: has('outline') ? url('outline') : '', on: true },
+              { key: 'mask', label: 'Binary mask', src: url('mask'), opacity },
+              { key: 'probability', label: 'Probability', src: url('confidence'), opacity },
+              ...(has('uncertainty') ? [{ key: 'uncertainty', label: 'Uncertainty', src: url('uncertainty'), opacity }] : []),
+            ]} />
+          )}
           {view === 'slider' && (
             <CompareSlider before={url('t1')} after={url('t2')} overlay={showOverlay && overlay ? { src: overlay, opacity } : null} />
           )}
@@ -238,6 +262,12 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
               </div>
             </>
           )}
+          {view === 'uncertainty' && (
+            <>
+              <Figure src={url('uncertainty')} caption="Uncertainty: entropy of the change probability (bright = probability near 0.5)" />
+              <p className="mt-2 text-xs text-ink-500">Derived from the model&apos;s own probabilities, which are not calibrated.</p>
+            </>
+          )}
           {view === 'truth' && has('ground_truth') && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Figure src={url('ground_truth')} caption="Ground-truth mask" pixelated />
@@ -255,6 +285,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             <>
               <GeoMap
                 focus={results.geospatial.map_overlay_bounds}
+                polygons={showOverlay ? polygons.data : null}
                 height={480}
                 overlays={[
                   ...(has('map_t2') ? [{ key: `t2-${version}`, url: url('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
@@ -267,21 +298,42 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             </>
           )}
 
-          <div className="mt-4 grid gap-4 border-t border-ink-700/60 pt-4 sm:grid-cols-2">
+          <label className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink-700/60 pt-4 text-xs text-ink-300">
+            Ignore changed regions smaller than
+            <select aria-label="Minimum region size" value={results.min_region_pixels ?? 0}
+              onChange={(e) => applyThreshold(threshold, Number(e.target.value))}
+              className="rounded-md border border-ink-600 bg-ink-900 px-2 py-1">
+              {[...new Set([0, 5, 10, 25, 50, 100, results.min_region_pixels ?? 0])].sort((x, y) => x - y).map((v) => (
+                <option key={v} value={v}>{v === 0 ? 'nothing (keep all)' : `${v} pixels`}</option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <Field label={`Threshold · ${threshold.toFixed(2)}`} htmlFor="res-threshold" hint="Re-thresholds the stored probability map; no new inference is run.">
               <input id="res-threshold" type="range" min={0.05} max={0.95} step={0.01} value={threshold}
-                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-teal-400" />
+                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-accent-400" />
             </Field>
             <Field label={`Overlay opacity · ${Math.round(opacity * 100)}%`} htmlFor="res-opacity"
-              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-teal-400" /> show change overlay</label>}>
+              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-accent-400" /> show change overlay</label>}>
               <input id="res-opacity" type="range" min={0} max={1} step={0.05} value={opacity}
-                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-teal-400" />
+                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-accent-400" />
             </Field>
           </div>
         </Card>
 
-        <div className="space-y-4">
-          <Card title="Model">
+        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <Card title="Report">
+            <a href={`/api/analyses/${id}/report`} download
+              className="flex items-center justify-center gap-2 rounded-lg bg-accent-500 px-3 py-2.5 text-sm font-semibold text-white hover:bg-accent-400">
+              <FileText className="h-4 w-4" aria-hidden /> Download PDF report
+            </a>
+            <p className="mt-2 text-xs text-ink-500">Imagery, change overlay and mask, statistics, model, uncertainty and limitations.</p>
+          </Card>
+
+          <LocationCard analysis={analysis} results={results} />
+          <ImageryCard analysis={analysis} results={results} />
+
+          <Disclosure title="Model information" open>
             <KeyValue rows={[
               ['Model', results.model.display_name],
               ['Family', results.model.family],
@@ -290,8 +342,9 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
               ['Trained on', results.model.checkpoint.trained_on ?? 'n/a'],
               ['Validation F1', pct(results.model.checkpoint.val_f1)],
               ['Tile / overlap', `${results.inference.tile_size}px / ${results.inference.tile_overlap}px`],
+              ['Processing time', `${seconds(results.inference.seconds)} on ${results.inference.device.toUpperCase()}`],
             ]} />
-          </Card>
+          </Disclosure>
 
           {results.metrics ? <MetricsCard metrics={results.metrics} /> : (
             <Card title="Accuracy metrics">
@@ -303,16 +356,17 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           )}
 
           {results.geospatial && (
-            <Card title="Geospatial">
+            <Disclosure title="Geographic information" open>
               <KeyValue rows={[
+                ['State / UT', results.region?.state ?? 'not recorded'],
                 ['CRS', results.geospatial.crs],
                 ['Pixel size', `${results.geospatial.resolution[0].toFixed(2)} × ${results.geospatial.resolution[1].toFixed(2)} ${results.geospatial.crs_units}`],
                 ['Footprint', area(results.geospatial.footprint_area_m2)],
-                ['Changed area', area(results.geospatial.changed_area_m2)],
+                ['Changed area', `${(results.geospatial.changed_area_m2 / 1e4).toFixed(2)} ha · ${(results.geospatial.changed_area_m2 / 1e6).toFixed(4)} km²`],
                 ['Regions', `${num(results.geospatial.region_count)}${results.geospatial.regions_truncated ? ' (truncated)' : ''}`],
               ]} />
               <p className="mt-3 text-xs text-ink-500">Area: {results.geospatial.area_method}.</p>
-            </Card>
+            </Disclosure>
           )}
           {!results.geospatial && (
             <Card title="Geospatial">
@@ -322,7 +376,16 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             </Card>
           )}
 
-          <Card title="Downloads">
+          <Disclosure title="Limitations">
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-ink-300">
+              <li>Predicted change only; not verified on the ground and not validated on Indian ground truth.</li>
+              <li>Binary change: it does not say what changed.</li>
+              <li>Seasons, water levels, shadows, clouds and mis-registration can appear as change. Clouds are not masked.</li>
+              <li>Probabilities and uncertainty are model outputs and have not been calibrated.</li>
+            </ul>
+          </Disclosure>
+
+          <Disclosure title="Downloads" open>
             <div className="grid gap-2">
               {([
                 ['mask', 'Change mask (PNG)'],
@@ -339,12 +402,61 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
               ))}
             </div>
             {!results.georeferenced && <p className="mt-3 text-xs text-ink-500">GeoTIFF and GeoJSON exports require georeferenced input.</p>}
-          </Card>
+          </Disclosure>
         </div>
       </div>
     </>
   )
 }
+
+function LocationCard({ analysis, results }: { analysis: AnalysisDetail; results: AnalysisResults['results'] }) {
+  const found = results.location
+  const declared = analysis.inputs.location
+  if (!found) {
+    return (
+      <Card title="Location">
+        <p className="text-sm text-ink-300">Not available from the imagery: no georeferencing.</p>
+        {(declared?.state || declared?.place) && (
+          <p className="mt-2 text-xs text-ink-400">Declared by the user, not verified: {[declared.place, declared.district, declared.state].filter(Boolean).join(', ')}</p>
+        )}
+      </Card>
+    )
+  }
+  const list = (items: typeof found.districts) => items.map((d) => `${d.name} (${d.percent.toFixed(1)}%)`).join(', ') || 'not available'
+  const b = found.bbox
+  return (
+    <Card title="Location">
+      <KeyValue rows={[
+        ['State / UT', list(found.states)],
+        ['District', list(found.districts)],
+        ['Sub-district', list(found.subdistricts)],
+        ['Centre', `${found.centre.lat.toFixed(5)}° N, ${found.centre.lon.toFixed(5)}° E`],
+        ['Latitude', `${b.south.toFixed(5)}° to ${b.north.toFixed(5)}°`],
+        ['Longitude', `${b.west.toFixed(5)}° to ${b.east.toFixed(5)}°`],
+      ]} />
+      <p className="mt-3 text-xs text-ink-500">Identified from the image georeferencing. Percentages are shares of the image footprint. {found.boundary_data}.</p>
+    </Card>
+  )
+}
+
+function ImageryCard({ analysis, results }: { analysis: AnalysisDetail; results: AnalysisResults['results'] }) {
+  const inputs = analysis.inputs as AnalysisDetail['inputs'] & { t1_scene?: SceneMeta; t2_scene?: SceneMeta; attribution?: string }
+  const scene = (m: SceneMeta) => `${String(m.acquired).slice(0, 10)} · cloud ${m.cloud_cover != null ? `${m.cloud_cover.toFixed(1)}%` : 'n/a'}`
+  const rows: [string, string][] = inputs.t1_scene && inputs.t2_scene
+    ? [['Product', 'Sentinel-2 Level-2A (10 m)'], ['Retrieved through', inputs.t1_scene.provider_name ?? 'Earth Search'],
+       ['Before', scene(inputs.t1_scene)], ['After', scene(inputs.t2_scene)]]
+    : [['Source', analysis.source === 'sample' ? 'Bundled sample' : 'Uploaded files'],
+       ['Before date', inputs.t1_date ?? 'not supplied'], ['After date', inputs.t2_date ?? 'not supplied']]
+  rows.push(['Image size', `${results.image.width} × ${results.image.height} px`])
+  return (
+    <Card title="Imagery source">
+      <KeyValue rows={rows} />
+      {inputs.attribution && <p className="mt-3 text-xs text-ink-500">{inputs.attribution}</p>}
+    </Card>
+  )
+}
+
+interface SceneMeta { acquired?: string; cloud_cover?: number | null; provider_name?: string }
 
 function Figure({ src, caption, overlay, pixelated }: { src: string; caption: string; overlay?: { src: string; opacity: number } | null; pixelated?: boolean }) {
   return (

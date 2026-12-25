@@ -1,0 +1,13 @@
+
+> terravision-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.0 /home/claude/aadie14/terravision-ai/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  15:57:12
+   Duration  2.58s (tests 58%, environment 21%, import 14%, setup 4%, transform 3%)
+

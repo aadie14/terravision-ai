@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     database_url: str = ""  # default: sqlite file inside storage_dir
 
     # --- inference
-    device: str = Field("auto", pattern="^(auto|cpu|cuda)$")
+    device: str = Field("auto", pattern="^(auto|cpu|cuda|mps)$")
     amp: bool = True
     inference_batch_size: int = Field(8, ge=1, le=64)
     tile_overlap: int = Field(64, ge=0, le=192)
@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(50, ge=1, le=1024)
     min_image_side: int = Field(32, ge=8)
     max_image_side: int = Field(4096, ge=256)
+
+    # --- geographic scope
+    india_only: bool = True  # TV_INDIA_ONLY=false restores the international research benchmark samples
 
     # --- web
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

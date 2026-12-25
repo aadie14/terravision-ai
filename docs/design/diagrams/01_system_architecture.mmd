@@ -6,7 +6,7 @@ flowchart LR
     pages --> apiclient
   end
   subgraph BE["Backend - FastAPI (port 8000)"]
-    routers["Routers: system, analyses,<br/>evaluation, satellite"]
+    routers["Routers: system, analyses,<br/>evaluation, satellite, regions"]
     analysis["AnalysisService<br/>(background worker, 1 thread)"]
     imaging["imaging.py<br/>decode, validate, align"]
     manager["ModelManager<br/>(load once, GPU lock)"]
@@ -15,6 +15,7 @@ flowchart LR
     routers --> analysis
     routers --> imaging
     routers --> providers
+    routers --> region["regions.py<br/>India scope check"]
     analysis --> manager
     analysis --> artifacts
   end

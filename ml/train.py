@@ -31,6 +31,7 @@ from torch.utils.data import DataLoader
 
 from ml.checkpoint import load_model, save_checkpoint
 from ml.data.dataset import PatchPairDataset, augment, normalize
+from ml.device import best_device
 from ml.losses import BCEDiceLoss
 from ml.metrics import ConfusionCounts, compute_metrics
 from ml.models.registry import MODEL_SPECS, build_model, count_parameters
@@ -121,7 +122,7 @@ def validate(model, loader, criterion, device, amp: bool, threshold: float) -> d
 
 def train(cfg: dict) -> dict:
     seed_everything(cfg["seed"])
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = best_device()
     gpu_notes = adjust_for_gpu(cfg, device)
     spec = MODEL_SPECS[cfg["model"]]
 
@@ -143,7 +144,10 @@ def train(cfg: dict) -> dict:
     val_loader = DataLoader(val_ds, batch_size=max(cfg["batch_size"], 8), shuffle=False,
                             num_workers=cfg["num_workers"])
 
-    model = build_model(cfg["model"], **cfg["model_kwargs"])
+    build_kwargs = dict(cfg["model_kwargs"])
+    if cfg["init_checkpoint"] and cfg["model"].startswith("swin_siamese"):
+        build_kwargs["pretrained_backbone"] = False  # every weight is replaced below, so no download is needed
+    model = build_model(cfg["model"], **build_kwargs)
     init_info = None
     if cfg["init_checkpoint"]:
         init_model, init_info = load_model(Path(cfg["init_checkpoint"]))

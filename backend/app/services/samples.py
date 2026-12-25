@@ -16,6 +16,7 @@ _ROLES = ("t1", "t2", "ground_truth")
 class SampleService:
     def __init__(self, settings: Settings) -> None:
         self.root = settings.samples_path
+        self.india_only = settings.india_only
         self._samples: dict[str, dict] = {}
         self.reload()
 
@@ -31,6 +32,8 @@ class SampleService:
             log.error("sample manifest unreadable: %s", exc)
             return
         for entry in entries:
+            if self.india_only and entry.get("country") != "India":
+                continue
             if all((self.root / entry[r]).is_file() for r in ("t1", "t2")):
                 self._samples[entry["id"]] = entry
             else:

@@ -43,27 +43,30 @@ def change_regions(mask: np.ndarray, geo: GeoInfo) -> tuple[dict, dict]:
     """
     features = []
     total_area = 0.0
-    truncated = False
+    count = 0
     mask_u8 = mask.astype(np.uint8)
-    for i, (geom, value) in enumerate(shapes(mask_u8, mask=mask_u8 == 1, transform=geo.transform)):
+    # 8-connectivity matches the region count in the pixel statistics
+    for geom, value in shapes(mask_u8, mask=mask_u8 == 1, transform=geo.transform, connectivity=8):
         if value != 1:
             continue
-        if i >= MAX_REGIONS:
-            truncated = True
-            break
+        count += 1
         geom_wgs = transform_geom(geo.crs, "EPSG:4326", geom, precision=7)
-        area, _ = _GEOD.geometry_area_perimeter(shape(geom_wgs))
-        area = abs(area)
-        total_area += area
-        features.append({"type": "Feature", "geometry": geom_wgs,
-                         "properties": {"region_id": len(features) + 1, "area_m2": round(area, 2)}})
+        polygon = shape(geom_wgs)
+        area = abs(_GEOD.geometry_area_perimeter(polygon)[0])
+        total_area += area  # every region counts towards the total, even beyond the export limit
+        if len(features) < MAX_REGIONS:
+            point = polygon.representative_point()
+            features.append({"type": "Feature", "geometry": geom_wgs, "properties": {
+                "region_id": len(features) + 1, "area_m2": round(area, 2),
+                "lon": round(point.x, 6), "lat": round(point.y, 6)}})
+    truncated = count > len(features)
     collection = {
         "type": "FeatureCollection",
         "crs_note": "Coordinates are WGS84 longitude/latitude (EPSG:4326, RFC 7946).",
         "features": features,
     }
     summary = {
-        "region_count": len(features),
+        "region_count": count,
         "changed_area_m2": total_area,
         "changed_area_ha": total_area / 10_000.0,
         "area_method": "geodesic polygon area on the WGS84 ellipsoid",

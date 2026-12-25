@@ -1,0 +1,12 @@
+flowchart LR
+  U[User browser] --> UI[React dashboard]
+  UI -->|HTTP| API[FastAPI on localhost]
+  API --> V[Validation and alignment]
+  API --> W[Background analysis worker]
+  W --> M[Siamese Swin or FC-Siam-diff]
+  W --> G[Areas and regions]
+  W --> L[Location from local boundary files]
+  W --> FS[(storage/analyses)]
+  API --> DB[(SQLite)]
+  API --> R[PDF report]
+  FS --> R

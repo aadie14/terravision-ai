@@ -36,7 +36,8 @@ class ProviderRegistry:
             with httpx.Client(timeout=15, transport=self._transport,
                               headers={"User-Agent": "TerraVisionAI/0.1 (research prototype)"}) as client:
                 response = client.get(self.settings.geocoder_url,
-                                      params={"q": text, "format": "jsonv2", "limit": limit})
+                                      params={"q": text, "format": "jsonv2", "limit": limit,
+                                              **({"countrycodes": "in"} if self.settings.india_only else {})})
             response.raise_for_status()
             rows = response.json()
         except (httpx.HTTPError, ValueError) as exc:

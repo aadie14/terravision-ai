@@ -1,0 +1,12 @@
+flowchart TB
+  A["Download dataset<br/>(checksums verified)"] --> B["Prepare 256x256 patches<br/>split manifest, no shared images"]
+  B --> C["Load config JSON<br/>seed, initial weights"]
+  C --> D["Epoch: augment, forward,<br/>BCE + Dice, AMP, clip, AdamW, cosine LR"]
+  D --> E["Validate: F1, IoU"]
+  E --> F{"Best F1 so far?"}
+  F -- yes --> G["Save checkpoint + metadata"]
+  F -- no --> H{"Patience used up?"}
+  G --> D
+  H -- no --> D
+  H -- yes --> I["Choose threshold on validation<br/>(Sentinel-2 models)"]
+  I --> J["Evaluate once on held-out test<br/>metrics, confusion matrix, latency"]

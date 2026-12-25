@@ -16,7 +16,7 @@ export function Card({ children, className, title, action, subtitle }: {
   action?: ReactNode
 }) {
   return (
-    <section className={cx('rounded-xl border border-ink-700/70 bg-ink-850/80 shadow-lg shadow-black/20', className)}>
+    <section className={cx('surface', className)}>
       {(title || action) && (
         <header className="flex items-start justify-between gap-3 border-b border-ink-700/60 px-5 py-3.5">
           <div className="min-w-0">
@@ -46,12 +46,12 @@ export function StatCard({ label, value, hint, icon, tone = 'default' }: {
     warn: 'text-warn',
   }
   return (
-    <div className="rounded-xl border border-ink-700/70 bg-ink-850/80 p-4">
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-ink-400">
+    <div className="surface p-5">
+      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">
         <span>{label}</span>
         {icon && <span className="text-ink-500">{icon}</span>}
       </div>
-      <div className={cx('tabular mt-2 text-2xl font-semibold', tones[tone])} data-testid={`stat-${label}`}>
+      <div className={cx('tabular mt-2.5 text-3xl font-semibold tracking-tight', tones[tone])} data-testid={`stat-${label}`}>
         {value}
       </div>
       {hint && <div className="mt-1 text-xs text-ink-400">{hint}</div>}
@@ -64,7 +64,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export function Button({ variant = 'secondary', loading, className, children, disabled, ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-accent-500 text-ink-950 hover:bg-accent-400 font-semibold',
+    primary: 'bg-accent-500 text-white hover:bg-accent-400 font-semibold shadow-lg shadow-accent-600/30',
     secondary: 'bg-ink-700 text-ink-100 hover:bg-ink-600 border border-ink-600',
     ghost: 'text-ink-200 hover:bg-ink-700/70',
     danger: 'bg-bad/15 text-bad hover:bg-bad/25 border border-bad/30',
@@ -75,7 +75,7 @@ export function Button({ variant = 'secondary', loading, className, children, di
       {...rest}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors',
+        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,
@@ -177,7 +177,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink-100">{title}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-ink-100">{title}</h1>
         {description && <p className="mt-1 max-w-3xl text-sm text-ink-400">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

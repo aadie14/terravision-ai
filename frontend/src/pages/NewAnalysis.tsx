@@ -1,8 +1,11 @@
-import { Images, Map as MapIcon, MapPin, Play, Target, Upload } from 'lucide-react'
+import { Images, MapPin, Play, Satellite, Target, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { FileDrop } from '../components/FileDrop'
+import { LocationFields, NO_LOCATION } from '../components/LocationFields'
+import { PairCheck } from '../components/PairCheck'
+import { SatellitePanel } from './MapPage'
 import { ModelSelect } from '../components/ModelSelect'
 import { useToast } from '../components/Toasts'
 import { Button, Card, cx, EmptyState, ErrorBanner, Field, PageHeader, Spinner, Tag } from '../components/ui'
@@ -11,17 +14,22 @@ import { DOMAIN_SHORT } from '../lib/format'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { Sample } from '../lib/types'
 
-type Mode = 'upload' | 'sample'
+type Mode = 'satellite' | 'upload' | 'sample'
 
 export function NewAnalysisPage() {
   const navigate = useNavigate()
   const { notify } = useToast()
   const { data, error, loading, reload } = useAsync(() => Promise.all([api.models(), api.config(), api.samples()]), [])
 
-  const [mode, setMode] = useState<Mode>('upload')
+  const [query] = useSearchParams()
+  const asked = query.get('source')
+  const [mode, setMode] = useState<Mode>(asked === 'upload' || asked === 'sample' ? asked : 'satellite')
   const [t1, setT1] = useState<File | null>(null)
   const [t2, setT2] = useState<File | null>(null)
   const [gt, setGt] = useState<File | null>(null)
+  const [location, setLocation] = useState(NO_LOCATION)
+  const [dates, setDates] = useState({ t1: '', t2: '' })
+  const [minRegion, setMinRegion] = useState('')
   const [sampleId, setSampleId] = useState<string | null>(null)
   const [model, setModel] = useState<string>('')
   const [autoModel, setAutoModel] = useState(true)
@@ -58,7 +66,14 @@ export function NewAnalysisPage() {
     try {
       const created =
         mode === 'upload'
-          ? await api.uploadAnalysis(auto ? { t1: t1!, t2: t2!, groundTruth: gt } : { t1: t1!, t2: t2!, groundTruth: gt, model, threshold })
+          ? await api.uploadAnalysis({
+              t1: t1!, t2: t2!, groundTruth: gt, ...(auto ? {} : { model, threshold }),
+              ...(location.state ? { state: location.state } : {}), ...(location.district ? { district: location.district } : {}),
+              ...(location.place.trim() ? { place: location.place.trim() } : {}),
+              ...(Number(location.pixelSize) > 0 ? { pixelSizeM: Number(location.pixelSize) } : {}),
+              ...(dates.t1 ? { t1Date: dates.t1 } : {}), ...(dates.t2 ? { t2Date: dates.t2 } : {}),
+              ...(Number(minRegion) > 0 ? { minRegionPixels: Math.round(Number(minRegion)) } : {}),
+            })
           : await api.analyseSample(sampleId!, model, threshold)
       notify('success', 'Analysis queued — inference is starting.')
       navigate(`/results/${created.id}`)
@@ -75,32 +90,36 @@ export function NewAnalysisPage() {
     <>
       <PageHeader
         title="New analysis"
-        description="Provide two co-registered images of the same place at different times. The model predicts, per pixel, where buildings changed between them."
+        description="Choose where the imagery comes from, check the pair, then run change detection."
       />
 
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Input mode">
+      <div className="mb-5 grid gap-3 md:grid-cols-3" role="tablist" aria-label="Input mode">
         {([
-          ['upload', 'Upload images', Upload],
-          ['sample', 'Bundled samples', Images],
-        ] as const).map(([key, label, Icon]) => (
-          <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}
-            className={cx('flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition-colors',
-              mode === key ? 'border-accent-400 bg-accent-500/10 text-accent-300' : 'border-ink-600 text-ink-300 hover:border-ink-500')}>
-            <Icon className="h-4 w-4" aria-hidden /> {label}
+          ['satellite', 'Fetch Sentinel-2', 'Pick a place in India and two periods (needs internet)', Satellite],
+          ['upload', 'Upload images', 'GeoTIFF for location and area; PNG or JPEG also work', Upload],
+          ['sample', 'Bundled samples', 'Ready-made pairs, some with ground truth', Images],
+        ] as const).map(([key, label, hint, Icon]) => (
+          <button key={key} type="button" role="tab" aria-selected={mode === key} aria-label={label} onClick={() => setMode(key)}
+            className={cx('surface flex items-center gap-4 p-4 text-left transition-colors', mode === key ? '!border-accent-400 ring-1 ring-accent-400/50' : 'hover:!border-accent-500/50')}>
+            <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl', mode === key ? 'bg-accent-500 text-white' : 'bg-ink-800 text-ink-300')}>
+              <Icon className="h-5 w-5" aria-hidden />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-ink-100">{label}</span>
+              <span className="block text-xs text-ink-400">{hint}</span>
+            </span>
           </button>
         ))}
-        <Link to="/map" className="flex items-center gap-2 rounded-lg border border-ink-600 px-4 py-2 text-sm text-ink-300 hover:border-ink-500">
-          <MapIcon className="h-4 w-4" aria-hidden /> Fetch from satellite map
-        </Link>
       </div>
 
+      {mode === 'satellite' ? <SatellitePanel /> : (
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           {mode === 'upload' ? (
             <Card title="Image pair" subtitle={`PNG, JPEG or GeoTIFF · ${config.upload.min_image_side}–${config.upload.max_image_side}px per side · up to ${config.upload.max_file_mb} MB each`}>
               <div className="grid gap-4 md:grid-cols-3">
-                <FileDrop label="T1 · earlier image" file={t1} onChange={setT1} accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
-                <FileDrop label="T2 · later image" file={t2} onChange={setT2} accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
+                <FileDrop label="T1 · earlier image" file={t1} onChange={(f) => { setT1(f); setSubmitError(null) }} accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
+                <FileDrop label="T2 · later image" file={t2} onChange={(f) => { setT2(f); setSubmitError(null) }} accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
                 <FileDrop label="Ground-truth mask" optional hint="Binary change mask, same size as the images" file={gt} onChange={setGt}
                   accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
               </div>
@@ -133,6 +152,26 @@ export function NewAnalysisPage() {
               )}
             </Card>
           )}
+          {mode === 'upload' && (
+            <>
+              <Card title="Acquisition dates and noise filter" subtitle="Optional. Dates are printed in the report">
+                <div className="grid gap-3 md:grid-cols-3">
+                  {([['t1', 'Before image date'], ['t2', 'After image date']] as const).map(([key, label]) => (
+                    <label key={key} className="text-xs text-ink-400">{label}
+                      <input type="date" value={dates[key]} onChange={(e) => setDates((d) => ({ ...d, [key]: e.target.value }))}
+                        className="mt-1 w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-ink-100" />
+                    </label>
+                  ))}
+                  <label className="text-xs text-ink-400">Ignore regions smaller than (pixels)
+                    <input type="number" min="0" step="1" placeholder="0 (keep all)" value={minRegion} onChange={(e) => setMinRegion(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-ink-100" />
+                  </label>
+                </div>
+              </Card>
+              {t1 && t2 && !submitError && <PairCheck t1={t1} t2={t2} />}
+              <LocationFields value={location} onChange={setLocation} />
+            </>
+          )}
           {submitError && <ErrorBanner error={submitError} title="The analysis could not be started" />}
         </div>
 
@@ -142,7 +181,7 @@ export function NewAnalysisPage() {
               <>
                 {mode === 'upload' && (
                   <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-lg border border-ink-600 bg-ink-900/60 p-3 text-sm text-ink-200">
-                    <input type="checkbox" checked={autoModel} onChange={(e) => setAutoModel(e.target.checked)} className="mt-0.5 accent-teal-400" />
+                    <input type="checkbox" checked={autoModel} onChange={(e) => setAutoModel(e.target.checked)} className="mt-0.5 accent-accent-400" />
                     <span>
                       Choose the model automatically from the imagery
                       <span className="mt-0.5 block text-xs text-ink-400">
@@ -169,7 +208,7 @@ export function NewAnalysisPage() {
             <Field label={`Change probability ≥ ${threshold.toFixed(2)}`} htmlFor="threshold"
               hint="Pixels above this probability are marked as change. Defaults to the value selected on the model's validation split; it can be adjusted again on the results page.">
               <input id="threshold" type="range" min={0.05} max={0.95} step={0.05} value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-teal-400" />
+                onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-accent-400" />
             </Field>
           </Card>
           <Button variant="primary" className="w-full py-3" disabled={!ready} loading={submitting} onClick={submit}>
@@ -182,6 +221,7 @@ export function NewAnalysisPage() {
           )}
         </div>
       </div>
+      )}
     </>
   )
 }

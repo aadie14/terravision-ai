@@ -215,4 +215,4 @@ def test_train_fine_tunes_from_init_checkpoint(tmp_path, monkeypatch):
     assert info["meta"]["initialised_from"]["run_name"] == "pytest-tiny"
     cfg["model"] = "swin_siamese_s2"
     with pytest.raises(ValueError, match="different architecture"):
-        train_module.train({**cfg, "model_kwargs": {}})
+        train_module.train({**cfg, "model_kwargs": {"pretrained_backbone": False}})

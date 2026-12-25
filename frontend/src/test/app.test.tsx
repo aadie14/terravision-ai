@@ -111,11 +111,12 @@ describe('navigation and pages', () => {
     renderApp('/')
     expect(await screen.findByTestId('stat-Total analyses')).toHaveTextContent('3')
     expect(screen.getByTestId('stat-Failed')).toHaveTextContent('1')
-    expect(screen.getByTestId('stat-Changed area')).toHaveTextContent('7.25%')
+    expect(screen.getByTestId('stat-Mean changed share')).toHaveTextContent('7.25%')
+    expect(screen.getByTestId('stat-Total changed area')).toHaveTextContent('n/a')
     expect(screen.getAllByText('Test GPU').length).toBeGreaterThan(0)
     expect(screen.getByText('Demo pair')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('link', { name: 'Model Comparison' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Model Information' }))
     expect(await screen.findByText('No benchmark has been run yet')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Analysis History' }))
     expect(await screen.findByRole('heading', { name: 'Analysis history' })).toBeInTheDocument()
@@ -125,7 +126,7 @@ describe('navigation and pages', () => {
     mockApi({ ...base, 'GET /api/analyses/stats': { body: fixtures.emptyStats }, 'GET /api/analyses': { body: { items: [], total: 0, limit: 8, offset: 0 } } })
     renderApp('/')
     expect(await screen.findByText('No analyses yet')).toBeInTheDocument()
-    expect(screen.getByTestId('stat-Changed area')).toHaveTextContent('n/a')
+    expect(screen.getByTestId('stat-Mean changed share')).toHaveTextContent('n/a')
   })
 
   it('shows an error state with retry when the backend is down', async () => {
@@ -147,13 +148,14 @@ describe('upload workflow', () => {
   const id = 'a'.repeat(32)
   const routes = {
     ...base,
+    'POST /api/analyses/inspect': { body: { compatible: true, width: 96, height: 96, georeferenced: false, crs: null, resolution: null, location: null, warnings: [], checks: {} } },
     [`GET /api/analyses/${id}/results`]: { body: { analysis: fixtures.analysis(), results: fixtures.results(), downloads: {} } },
     [`GET /api/analyses/${id}`]: { body: fixtures.analysis() },
   }
 
   it('uploads a pair, then shows results without accuracy metrics when no ground truth exists', async () => {
     const { calls } = mockApi({ ...routes, 'POST /api/analyses/upload': { status: 202, body: fixtures.analysis({ status: 'queued' }) } })
-    const { container } = renderApp('/new')
+    const { container } = renderApp('/new?source=upload')
     const run = await screen.findByRole('button', { name: /run change detection/i })
     expect(run).toBeDisabled()
     const inputs = container.querySelectorAll('input[type=file]')
@@ -163,7 +165,7 @@ describe('upload workflow', () => {
     await userEvent.click(run)
 
     expect(await screen.findByRole('heading', { name: 'Demo pair' })).toBeInTheDocument()
-    const post = calls.find((c) => c.method === 'POST')!
+    const post = calls.find((c) => c.url.includes('/api/analyses/upload'))!
     const form = post.init!.body as FormData
     expect((form.get('t1') as File).name).toBe('before.png')
     expect((form.get('t2') as File).name).toBe('after.png')
@@ -181,7 +183,7 @@ describe('upload workflow', () => {
 
   it('sends the chosen model and threshold when automatic selection is turned off', async () => {
     const { calls } = mockApi({ ...routes, 'POST /api/analyses/upload': { status: 202, body: fixtures.analysis({ status: 'queued' }) } })
-    const { container } = renderApp('/new')
+    const { container } = renderApp('/new?source=upload')
     await userEvent.click(await screen.findByRole('checkbox', { name: /choose the model automatically/i }))
     const inputs = container.querySelectorAll('input[type=file]')
     fireEvent.change(inputs[0], { target: { files: [new File(['a'], 'a.png')] } })
@@ -190,14 +192,14 @@ describe('upload workflow', () => {
     await waitFor(() => expect(run).toBeEnabled())
     await userEvent.click(run)
     await screen.findByRole('heading', { name: 'Demo pair' })
-    const form = calls.find((c) => c.method === 'POST')!.init!.body as FormData
+    const form = calls.find((c) => c.url.includes('/api/analyses/upload'))!.init!.body as FormData
     expect(form.get('model')).toBe('swin_siamese')
     expect(form.get('threshold')).toBe('0.5')
   })
 
   it('shows the server validation error when the upload is rejected', async () => {
     mockApi({ ...routes, 'POST /api/analyses/upload': { status: 422, body: { error: { code: 'IMAGE_DIMENSION_MISMATCH', message: 'T1 is 96x96px but T2 is 128x96px.', details: {} } } } })
-    const { container } = renderApp('/new')
+    const { container } = renderApp('/new?source=upload')
     const run = await screen.findByRole('button', { name: /run change detection/i })
     const inputs = container.querySelectorAll('input[type=file]')
     fireEvent.change(inputs[0], { target: { files: [new File(['a'], 'a.png')] } })
@@ -211,7 +213,7 @@ describe('upload workflow', () => {
 
   it('starts an analysis from a bundled sample', async () => {
     const { calls } = mockApi({ ...routes, 'POST /api/analyses': { status: 202, body: fixtures.analysis() } })
-    renderApp('/new')
+    renderApp('/new?source=upload')
     await userEvent.click(await screen.findByRole('tab', { name: /bundled samples/i }))
     await userEvent.click(screen.getByRole('button', { name: /LEVIR sample/ }))
     await userEvent.click(screen.getByRole('button', { name: /run change detection/i }))

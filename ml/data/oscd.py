@@ -131,9 +131,22 @@ def _tiles(arr: np.ndarray, fill) -> list[np.ndarray]:
     return [arr[y : y + PATCH, x : x + PATCH] for y in ys for x in xs]
 
 
-def prepare(root: Path, out: Path) -> dict:
+def holdout_split(cities: dict[str, list[str]], holdout: list[str]) -> dict[str, list[str]]:
+    """Move named training cities out of training and make them the only test cities.
+
+    Validation cities are unchanged, so model selection still never sees the held-out city.
+    """
+    unknown = [c for c in holdout if c not in cities["train"]]
+    if unknown:
+        raise ValueError(f"Hold-out cities must come from the OSCD training split: {unknown}")
+    return {"train": [c for c in cities["train"] if c not in holdout], "val": cities["val"], "test": list(holdout)}
+
+
+def prepare(root: Path, out: Path, holdout: list[str] | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     cities = city_lists(root)
+    if holdout:
+        cities = holdout_split(cities, holdout)
     images = root / IMAGES
     labels = {"train": root / "Onera Satellite Change Detection dataset - Train Labels",
               "val": root / "Onera Satellite Change Detection dataset - Train Labels",
@@ -141,14 +154,14 @@ def prepare(root: Path, out: Path) -> dict:
     manifest = {"dataset": "OSCD", "source": f"https://huggingface.co/datasets/hkristen/oscd (rev {_REV})",
                 "created_utc": datetime.now(UTC).isoformat(timespec="seconds"), "bands": "B04,B03,B02 (10 m)",
                 "rgb_gain": RGB_GAIN, "patch_size": PATCH, "stride": STRIDE, "ignore_index": IGNORE,
-                "cities": cities, "splits": {}}
+                "cities": cities, "held_out": holdout or [], "splits": {}}
     (out / "test").mkdir(exist_ok=True)
     for split in ("train", "val", "test"):
         a_tiles, b_tiles, m_tiles = [], [], []
         changed = total = 0
         for city in cities[split]:
             a, b = load_rgb(images / city, 1), load_rgb(images / city, 2)
-            m = load_mask(labels[split], city)
+            m = load_mask(labels["train"] if holdout else labels[split], city)
             if not (a.shape == b.shape and a.shape[:2] == m.shape):
                 raise RuntimeError(f"{city}: shape mismatch {a.shape} {b.shape} {m.shape}")
             changed += int(m.sum())
@@ -183,11 +196,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("action", choices=["download", "prepare"])
     parser.add_argument("--root", type=Path, default=Path("data/raw/OSCD"))
     parser.add_argument("--out", type=Path, default=Path("data/processed/oscd256"))
+    parser.add_argument("--holdout", nargs="*", help="training cities to reserve as the only test cities")
     args = parser.parse_args(argv)
     if args.action == "download":
         download(args.root)
     else:
-        manifest = prepare(args.root, args.out)
+        manifest = prepare(args.root, args.out, args.holdout)
         for split, info in manifest["splits"].items():
             print(f"{split}: {len(info['cities'])} cities, {info.get('num_patches', 'full images')} patches, "
                   f"{info['changed_pixel_fraction'] * 100:.2f}% changed")

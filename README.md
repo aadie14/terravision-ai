@@ -57,6 +57,36 @@ flowchart LR
 All seven diagrams (system architecture, flowchart, use-case, class, sequence, DFD level 0 and 1):
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Interface
+
+Dashboard, New Analysis (fetch Sentinel-2, upload, or sample; preview and check; run), Analysis History, Model
+Information (benchmarks, architecture, literature) and Settings.
+
+## Location, report and API
+
+- **India location** comes only from image georeferencing. The footprint is intersected with State/UT, District and
+  Sub-district polygons stored in `backend/app/data/`. Images without coordinates get no derived location.
+- **Boundary source:** Survey of India layers (files dated December 2023) obtained through the
+  [ramSeraph/indian_admin_boundaries](https://github.com/ramSeraph/indian_admin_boundaries) mirror, not downloaded
+  from the official portal. 36 States/UTs, 734 districts; the sub-district layer is incomplete and some names are
+  blank. To rebuild from National Water Data Portal GeoJSON: `python scripts/build_boundaries.py --states ...
+  --districts ... --subdistricts ... --source "..."`.
+- **PDF report:** location, dates, areas, regions, imagery, masks, probability and uncertainty maps, model,
+  accuracy (only when available), warnings, methodology, limitations and citations.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/analyses/inspect` | Check a pair and report its georeferencing and location, without running a model |
+| `POST /api/satellite/search`, `/preview`, `/retrieve` | Find Sentinel-2 scenes, check a pair, analyse it |
+| `POST /api/analyses/upload` | Start an analysis (optional `t1_date`, `t2_date`, `min_region_pixels`, `ground_truth`) |
+| `GET /api/analyses/{id}` and `/results` | Status and results |
+| `POST /api/analyses/{id}/threshold` | Re-threshold without running the model again |
+| `GET /api/analyses/{id}/report` | PDF report |
+
+Interactive API documentation: http://127.0.0.1:8000/docs. Diagrams:
+[system](docs/diagrams/11_system_overview.png), [data pipeline](docs/diagrams/12_data_pipeline.png),
+[model workflow](docs/diagrams/13_model_workflow.png). Demonstration: [DEMO_GUIDE.md](DEMO_GUIDE.md).
+
 ## Quick start (Windows)
 
 Requirements: Python 3.12, Node.js 20+, optionally an NVIDIA GPU (RTX 50-series needs CUDA 12.8 wheels).
@@ -93,11 +123,13 @@ Then follow the demonstration script in [docs/Implementation_Guide.md](docs/Impl
 
 ## Tests
 
-| Suite | Result |
+| Suite | Result (25 December 2026, Linux, CPU) |
 |---|---|
-| Backend + ML (pytest) | 161 passed, 85% coverage |
+| Backend + ML (pytest) | 178 passed, 91% coverage |
 | Frontend (Vitest) | 22 passed |
-| End-to-end (Playwright, real models) | 9 passed |
+| End-to-end (Playwright, real models) | 8 passed, 1 skipped (live satellite search, no network) |
+
+Not yet run on Windows with these changes. No Indian ground-truth accuracy has been measured.
 
 Test design, catalogue, execution history and bug register: [docs/TESTING.md](docs/TESTING.md).
 
@@ -141,6 +173,8 @@ Test design, catalogue, execution history and bug register: [docs/TESTING.md](do
 
 ## Limitations
 
+- Clouds and shadows are not masked; no-data pixels are. Misalignment is warned about, not corrected for plain images.
+- Boundaries are simplified to about 100 m and are not for legal or survey use.
 - Two imagery domains are validated: 0.5 m LEVIR-CD-like aerial RGB and 10 m Sentinel-2 RGB (OSCD). Sentinel-2 accuracy is moderate (see the OSCD benchmark): small or thin changes are missed, and on the Bengaluru pair seasonal farmland and lakes that filled with water are also flagged. Deforestation and disaster damage are not supported.
 - OSCD is small (11 training cities) and is Level-1C top-of-atmosphere data while the application receives Level-2A true colour; only the DN scale is matched, not the atmospheric correction. The CNN's selected threshold (0.05) lies at the edge of the search grid.
 - Single training run per model (seed 42); no confidence intervals. The CNN baseline stopped early at epoch 25 and is weaker than figures reported in the literature for FC-Siam-diff trained longer.

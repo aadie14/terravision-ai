@@ -1,0 +1,15 @@
+flowchart TB
+  A["T1 and T2"] --> B{"Valid type, size, CRS,<br/>matching grid, inside India?"}
+  B -- no --> X["JSON error"]
+  B -- yes --> C["Choose model by pixel size<br/>0.5 m or Sentinel-2"]
+  C --> D["Verify checkpoint<br/>(trained flag, SHA-256 if listed)"]
+  D --> E["Sliding window 256 px, overlap 64<br/>CUDA / MPS / CPU"]
+  E --> F["Probability map"]
+  F --> G["Threshold: mask, overlay, confidence"]
+  G --> H{"Ground truth?"}
+  H -- yes --> I["Precision, recall, F1, IoU"]
+  H -- no --> J{"Georeferenced?"}
+  I --> J
+  J -- yes --> K["GeoTIFF, GeoJSON polygons,<br/>geodesic area, state"]
+  J -- no --> L["PNG / JSON downloads"]
+  K --> L

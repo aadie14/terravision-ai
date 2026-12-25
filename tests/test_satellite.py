@@ -222,6 +222,13 @@ def test_retrieve_runs_a_georeferenced_analysis_and_orders_scenes_by_date(client
 
     provider = client.app.state.services.providers.get("earth_search")
     monkeypatch.setattr(provider, "retrieve", fake_retrieve)
+    seen = client.post("/api/satellite/preview", json={"provider": "earth_search", "bbox": BBOX,
+                                                       "t1_scene_id": "S2B_2025", "t2_scene_id": "S2A_2019"}).json()
+    assert seen["t1"]["scene_id"] == "S2A_2019" and seen["t2"]["cloud_cover"] == 0.1
+    assert seen["t1"]["preview"].startswith("data:image/jpeg;base64,") and (seen["width"], seen["height"]) == (140, 120)
+    assert seen["location"]["primary_state"] and seen["checks"]["valid_percent"] == 100.0
+    assert client.get("/api/analyses").json()["total"] == 0  # a preview stores nothing
+
     # scenes deliberately passed in the wrong temporal order
     response = client.post("/api/satellite/retrieve", json={"provider": "earth_search", "bbox": BBOX,
                                                            "t1_scene_id": "S2B_2025", "t2_scene_id": "S2A_2019"})
@@ -236,6 +243,10 @@ def test_retrieve_runs_a_georeferenced_analysis_and_orders_scenes_by_date(client
     results = client.get(f"/api/analyses/{created['id']}/results").json()
     assert results["results"]["geospatial"]["crs"] == "EPSG:32643"
     assert results["results"]["metrics"] is None
+    assert client.get(f"/api/analyses/{created['id']}/report").content.startswith(b"%PDF")
+    stats = client.get("/api/analyses/stats").json()
+    assert stats["analyses_with_area"] == 1
+    assert stats["total_changed_area_m2"] == pytest.approx(results["results"]["geospatial"]["changed_area_m2"])
     assert "mask_geotiff" in results["downloads"] and "map_overlay" in results["downloads"]
 
 

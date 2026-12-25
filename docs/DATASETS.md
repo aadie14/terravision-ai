@@ -101,6 +101,20 @@ labels, so results on this imagery cannot be scored.
 
 Built by `scripts/build_samples.py`; provenance is recorded in `samples/manifest.json`.
 
+## Indian samples and why no dataset was added (25 December 2026)
+
+| Data | Indian samples | Decision |
+|---|---|---|
+| LEVIR-CD | none (Texas, USA) | unchanged |
+| OSCD | one city, Mumbai, in the **training** split | unchanged; Mumbai cannot be used to report accuracy |
+| ICCD (building change, Indian cities) | yes | not used: no access to the data |
+| IndiaSat | yes | not used: land-cover labels, not before/after change masks |
+| Sentinel-2 road masks for India (CC BY-NC) | yes | not used: road segmentation, not change detection |
+
+Sentinel-2 imagery fetched by the application is global imagery used for inference only. It is not a training
+dataset. There is therefore **no measured accuracy on Indian ground truth**, and whether Indian fine-tuning is
+needed is not yet known. `python -m ml.india_benchmark` retrains with Mumbai held out (needs the GPU; not run).
+
 ## 5. Not included in the repository
 
 The full datasets are not committed (size and licence). Re-create them with:

@@ -47,6 +47,7 @@ class AnalysisCreate(BaseModel):
 
 class ThresholdUpdate(BaseModel):
     threshold: float = Field(..., gt=0, lt=1)
+    min_region_pixels: int | None = Field(None, ge=0, le=100_000)  # None keeps the current filter
 
 
 class AnalysisSummary(BaseModel):
@@ -90,6 +91,8 @@ class AnalysisResults(BaseModel):
 
 
 class StatsResponse(BaseModel):
+    total_changed_area_m2: float = 0.0  # sum over completed georeferenced analyses
+    analyses_with_area: int = 0
     total: int
     completed: int
     failed: int
@@ -98,6 +101,8 @@ class StatsResponse(BaseModel):
     last_changed_percent: float | None
     mean_inference_seconds: float | None
     by_model: dict[str, int]
+    states_covered: list[str] = []
+    districts_covered: list[str] = []
 
 
 class EvaluationRequest(BaseModel):
@@ -145,3 +150,4 @@ class SatelliteRetrieveRequest(BaseModel):
     model: str | None = Field(None, max_length=64)
     threshold: float | None = Field(None, gt=0, lt=1)
     name: str | None = Field(None, max_length=120)
+    state: str | None = Field(None, max_length=60)  # selected state / UT, checked against the AOI

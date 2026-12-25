@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
@@ -20,8 +21,18 @@ from backend.app.schemas import (
     StatsResponse,
     ThresholdUpdate,
 )
-from backend.app.services.imaging import align_pair, load_image, load_mask
+from backend.app.services.analysis import _load_geo, footprint_ring
+from backend.app.services.imaging import (
+    align_pair,
+    combined_valid,
+    load_image,
+    load_mask,
+    preview_data_url,
+    quality_checks,
+)
 from backend.app.services.model_manager import domain_from_resolution, domain_warning, preferred_model
+from backend.app.services.regions import district_names, footprint_location, require_india, state_names
+from backend.app.services.report import build_report
 from backend.app.state import AppState, get_state
 from ml.models.registry import MODEL_SPECS
 
@@ -54,6 +65,28 @@ def _detail(state: AppState, row: Analysis) -> AnalysisDetail:
     return AnalysisDetail(**summary, inputs=row.inputs or {}, artifacts=state.analyses.available_artifacts(row))
 
 
+@router.post("/inspect")
+async def inspect_pair(
+    t1: Annotated[UploadFile, File()], t2: Annotated[UploadFile, File()], state: AppState = Depends(get_state),
+) -> dict:
+    """Check a pair and report its geographic metadata without running a model."""
+    s = state.settings
+    limits = {"min_side": s.min_image_side, "max_side": s.max_image_side}
+    img1 = load_image(t1.filename or "", await _read_limited(t1, "T1 image", s.max_upload_bytes), **limits)
+    img2 = load_image(t2.filename or "", await _read_limited(t2, "T2 image", s.max_upload_bytes), **limits)
+    img1, img2, notes = align_pair(img1, img2)
+    geo = img1.geo or img2.geo
+    location = footprint_location(footprint_ring(geo)) if geo else None
+    if s.india_only and geo is not None:
+        require_india(geo.bounds_wgs84())
+    valid = combined_valid(img1, img2)
+    quality, stats = quality_checks(img1.array, img2.array, valid)
+    return {"compatible": True, "width": img1.width, "height": img1.height, "georeferenced": geo is not None,
+            "crs": geo.crs.to_string() if geo else None, "resolution": list(geo.resolution) if geo else None,
+            "location": location, "warnings": [*notes, *img1.notes, *img2.notes, *quality], "checks": stats,
+            "previews": {"t1": preview_data_url(img1.array), "t2": preview_data_url(img2.array)}}
+
+
 @router.post("/upload", response_model=AnalysisDetail, status_code=202)
 async def upload_analysis(
     request: Request,
@@ -63,12 +96,21 @@ async def upload_analysis(
     model: Annotated[str | None, Form(max_length=64)] = None,
     threshold: Annotated[float | None, Form(gt=0, lt=1)] = None,
     name: Annotated[str | None, Form(max_length=120)] = None,
+    location_state: Annotated[str | None, Form(alias="state", max_length=60)] = None,
+    district: Annotated[str | None, Form(max_length=80)] = None,
+    place: Annotated[str | None, Form(max_length=120)] = None,
+    pixel_size_m: Annotated[float | None, Form(gt=0, le=1000)] = None,
+    t1_date: Annotated[date | None, Form()] = None,
+    t2_date: Annotated[date | None, Form()] = None,
+    min_region_pixels: Annotated[int, Form(ge=0, le=100_000)] = 0,
     state: AppState = Depends(get_state),
 ) -> AnalysisDetail:
     s = state.settings
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > s.max_upload_bytes * 3 + _CHUNK:
         raise AppError("FILE_TOO_LARGE", "The request body exceeds the upload limit", status=413)
+    if t1_date and t2_date and t2_date < t1_date:
+        raise AppError("INVALID_DATES", "The 'after' date is earlier than the 'before' date", status=422)
     missing = [label for label, f in (("t1", t1), ("t2", t2)) if f is None or not f.filename]
     if missing:
         raise AppError("MISSING_IMAGE", "Both a T1 (earlier) and a T2 (later) image are required", status=422,
@@ -80,6 +122,12 @@ async def upload_analysis(
     img1 = load_image(t1.filename, t1_bytes, **limits)
     img2 = load_image(t2.filename, t2_bytes, **limits)
     img1, img2, warnings = align_pair(img1, img2)
+    if location_state and location_state not in state_names():
+        raise AppError("UNKNOWN_REGION", f"'{location_state}' is not an Indian state or Union Territory", status=422)
+    if district and district not in district_names(location_state):
+        raise AppError("UNKNOWN_DISTRICT", f"'{district}' is not a district of {location_state}", status=422)
+    if s.india_only and img1.geo is not None:
+        require_india(img1.geo.bounds_wgs84(), location_state or None)
     image_domain = domain_from_resolution(max(img1.geo.resolution) if img1.geo and img1.geo.crs.is_projected
                                           else _degrees_to_m(img1))
     model_key = model or preferred_model(state.models, image_domain, s.default_model)
@@ -100,7 +148,14 @@ async def upload_analysis(
         name=name or f"{t1.filename} vs {t2.filename}",
         inputs={"t1_filename": t1.filename, "t2_filename": t2.filename,
                 "ground_truth_filename": ground_truth.filename if truth is not None else None,
-                "t1_format": img1.format, "t2_format": img2.format},
+                "t1_format": img1.format, "t2_format": img2.format,
+                "t1_date": t1_date.isoformat() if t1_date else None,
+                "t2_date": t2_date.isoformat() if t2_date else None,
+                "date_source": "entered by the user" if t1_date or t2_date else None,
+                "min_region_pixels": min_region_pixels,
+                "location": {"state": location_state, "district": district, "place": place},
+                "pixel_size_m": pixel_size_m if img1.geo is None else None,
+                "model_domain": MODEL_SPECS[model_key].domain},
         warnings=warnings,
     )
     return _detail(state, row)
@@ -178,7 +233,14 @@ def stats(state: AppState = Depends(get_state)) -> StatsResponse:
         ).one()
         last = session.scalar(select(Analysis.changed_fraction).where(Analysis.status == "completed")
                               .order_by(Analysis.finished_at.desc()).limit(1))
+    with state.db.session() as session:
+        located = [r for r in session.scalars(select(Analysis.results).where(Analysis.status == "completed")) if r]
+    places = [r["location"] for r in located if r.get("location")]
+    areas = [r["geospatial"]["changed_area_m2"] for r in located if r.get("geospatial")]
     return StatsResponse(
+        total_changed_area_m2=sum(areas), analyses_with_area=len(areas),
+        states_covered=sorted({s["name"] for p in places for s in p["states"]}),
+        districts_covered=sorted({d["name"] for p in places for d in p["districts"]}),
         total=sum(by_status.values()), completed=by_status.get("completed", 0), failed=by_status.get("failed", 0),
         in_progress=by_status.get("queued", 0) + by_status.get("running", 0),
         mean_changed_percent=mean_frac * 100 if mean_frac is not None else None,
@@ -208,8 +270,25 @@ def get_results(analysis_id: str, state: AppState = Depends(get_state)) -> Analy
 
 @router.post("/{analysis_id}/threshold", response_model=AnalysisResults)
 def update_threshold(analysis_id: str, body: ThresholdUpdate, state: AppState = Depends(get_state)) -> AnalysisResults:
-    state.analyses.rethreshold(analysis_id, body.threshold)
+    state.analyses.rethreshold(analysis_id, body.threshold, body.min_region_pixels)
     return get_results(analysis_id, state)
+
+
+@router.get("/{analysis_id}/report")
+def report(analysis_id: str, state: AppState = Depends(get_state)) -> Response:
+    """PDF report of a completed analysis, generated from its stored results."""
+    row = state.analyses.get(analysis_id)
+    if row.status != "completed" or row.results is None:
+        raise AppError("ANALYSIS_NOT_READY", "A report is available once the analysis has completed", status=409,
+                       details={"status": row.status})
+    folder = state.analyses.folder(analysis_id)
+    location = None
+    if not row.results.get("location") and (geo := _load_geo(folder)) is not None:  # analyses run before this field
+        location = footprint_location(footprint_ring(geo))
+    pdf = build_report(row, folder, state.settings.reports_path, location)
+    filename = f"terravision_report_{analysis_id[:8]}.pdf"
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
 
 
 @router.get("/{analysis_id}/downloads/{artifact}")

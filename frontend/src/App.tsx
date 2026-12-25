@@ -1,12 +1,12 @@
 import { Compass } from 'lucide-react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 
 import { Layout } from './components/Layout'
+import { ModelTabs } from './components/ModelTabs'
 import { ToastProvider } from './components/Toasts'
 import { EmptyState } from './components/ui'
 import { ComparePage } from './pages/Compare'
 import { HistoryPage } from './pages/History'
-import { MapPage } from './pages/MapPage'
 import { NewAnalysisPage } from './pages/NewAnalysis'
 import { OverviewPage } from './pages/Overview'
 import { ResearchPage } from './pages/Research'
@@ -28,12 +28,12 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<OverviewPage />} />
           <Route path="new" element={<NewAnalysisPage />} />
-          <Route path="map" element={<MapPage />} />
+          <Route path="map" element={<Navigate to="/new?source=satellite" replace />} />
           <Route path="results" element={<ResultsIndexPage />} />
           <Route path="results/:id" element={<ResultsPage />} />
-          <Route path="compare" element={<ComparePage />} />
+          <Route path="compare" element={<><ModelTabs /><ComparePage /></>} />
           <Route path="history" element={<HistoryPage />} />
-          <Route path="research" element={<ResearchPage />} />
+          <Route path="research" element={<><ModelTabs /><ResearchPage /></>} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

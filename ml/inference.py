@@ -10,6 +10,7 @@ import torch
 from torch import nn
 
 from ml.data.dataset import normalize
+from ml.device import mps_available
 
 
 @dataclass
@@ -38,10 +39,14 @@ def _blend_window(tile: int, device: torch.device) -> torch.Tensor:
 def resolve_device(prefer: str = "auto") -> torch.device:
     if prefer == "cpu":
         return torch.device("cpu")
-    if torch.cuda.is_available():
+    if prefer != "mps" and torch.cuda.is_available():
         return torch.device("cuda")
     if prefer == "cuda":
         raise RuntimeError("CUDA was requested but is not available")
+    if mps_available():
+        return torch.device("mps")
+    if prefer == "mps":
+        raise RuntimeError("MPS was requested but is not available")
     return torch.device("cpu")
 
 

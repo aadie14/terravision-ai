@@ -24,8 +24,41 @@ export interface AnalysisSummary {
   error_message: string | null
 }
 
+export interface AdminShare { name: string; percent: number; state?: string; district?: string }
+
+export interface FootprintLocation {
+  centre: { lon: number; lat: number }
+  bbox: { west: number; south: number; east: number; north: number }
+  inside_india_percent: number
+  states: AdminShare[]
+  districts: AdminShare[]
+  subdistricts: AdminShare[]
+  primary_state: string | null
+  primary_district: string | null
+  primary_subdistrict: string | null
+  boundary_data: string
+}
+
+export interface Inspection {
+  previews?: { t1: string; t2: string }
+  compatible: boolean
+  width: number
+  height: number
+  georeferenced: boolean
+  crs: string | null
+  resolution: number[] | null
+  location: FootprintLocation | null
+  warnings: string[]
+}
+
 export interface AnalysisDetail extends AnalysisSummary {
-  inputs: Record<string, unknown> & { warnings?: string[] }
+  inputs: Record<string, unknown> & {
+    warnings?: string[]
+    location?: { state?: string | null; district?: string | null; place?: string | null }
+    pixel_size_m?: number | null
+    t1_date?: string | null
+    t2_date?: string | null
+  }
   artifacts: string[]
 }
 
@@ -113,7 +146,17 @@ export interface ResultsPayload {
   threshold: number
   statistics: Statistics
   metrics: Metrics | null
+  location?: FootprintLocation
+  min_region_pixels?: number
   geospatial: Geospatial | null
+  region?: { inside_india: boolean; state: string | null; states: string[] } | null
+}
+
+export interface Region {
+  name: string
+  type: string
+  bbox: [number, number, number, number]
+  priority: boolean
 }
 
 export interface AnalysisResults {
@@ -180,6 +223,10 @@ export interface Stats {
   last_changed_percent: number | null
   mean_inference_seconds: number | null
   by_model: Record<string, number>
+  total_changed_area_m2?: number
+  analyses_with_area?: number
+  states_covered?: string[]
+  districts_covered?: string[]
 }
 
 export interface SystemInfo {
@@ -259,6 +306,15 @@ export interface Scene {
   aoi_coverage: number
   thumbnail_url: string | null
   extra: Record<string, unknown>
+}
+
+export interface ScenePreview {
+  width: number
+  height: number
+  t1: { scene_id: string; acquired: string; cloud_cover: number | null; preview: string }
+  t2: { scene_id: string; acquired: string; cloud_cover: number | null; preview: string }
+  location: FootprintLocation | null
+  warnings: string[]
 }
 
 export interface SceneSearch {

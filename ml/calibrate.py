@@ -20,6 +20,7 @@ from torch.utils.data import DataLoader
 
 from ml.checkpoint import load_model, read_checkpoint
 from ml.data.dataset import PatchPairDataset, normalize
+from ml.device import best_device
 from ml.metrics import ConfusionCounts, compute_metrics
 from ml.models.registry import MODEL_SPECS
 from ml.train import IGNORE_INDEX
@@ -68,8 +69,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--models", nargs="+", required=True, choices=sorted(MODEL_SPECS))
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("checkpoints"))
     parser.add_argument("--out", type=Path, default=Path("reports/threshold_calibration.json"))
+    parser.add_argument("--data-root", type=Path, help="override the validation patch folder")
     args = parser.parse_args(argv)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if args.data_root:
+        for domain in {MODEL_SPECS[k].domain for k in args.models}:
+            DATA_ROOTS[domain] = args.data_root
+    device = best_device()
     existing = json.loads(args.out.read_text()) if args.out.is_file() else {}
     for key in args.models:
         result = sweep(key, args.checkpoint_dir, device)

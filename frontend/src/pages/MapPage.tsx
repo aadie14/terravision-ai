@@ -1,25 +1,30 @@
 import { Cloud, Crosshair, Eraser, Play, Search, SquareDashed } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { bboxSizeKm, GeoMap } from '../components/maps'
 import { useToast } from '../components/Toasts'
-import { Button, Card, cx, ErrorBanner, Field, inputClass, PageHeader, Spinner, Tag } from '../components/ui'
+import { Disclosure } from '../components/Disclosure'
+import { Button, Card, cx, ErrorBanner, Field, inputClass, Spinner, Tag, WarningList } from '../components/ui'
 import { api, ApiError, artifactUrl } from '../lib/api'
 import { dateTime, modelLabel } from '../lib/format'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
-import type { AnalysisSummary, BBox, Bounds, GeocodeResult, Scene } from '../lib/types'
+import type { AnalysisSummary, BBox, Bounds, GeocodeResult, Scene, ScenePreview } from '../lib/types'
 
 interface Window_ {
   start: string
   end: string
 }
 
-export function MapPage() {
+export function SatellitePanel() {
   const navigate = useNavigate()
   const { notify } = useToast()
   const base = useAsync(() => Promise.all([api.providers(), api.models(), api.config(), api.listAnalyses({ limit: 100, status: 'completed' })]), [])
 
+  const geo = useAsync(() => Promise.all([api.regions(), api.boundaries()]), [])
+  const [stateName, setStateName] = useState('')
+  const [district, setDistrict] = useState('')
+  const districts = useAsync(() => (stateName ? api.districts(stateName) : Promise.resolve(null)), [stateName])
   const [aoi, setAoi] = useState<BBox | null>(null)
   const [drawing, setDrawing] = useState(false)
   const [focus, setFocus] = useState<Bounds | BBox | null>(null)
@@ -35,7 +40,13 @@ export function MapPage() {
   const [pick, setPick] = useState<{ t1: string | null; t2: string | null }>({ t1: null, t2: null })
   const [error, setError] = useState<ApiError | null>(null)
   const [running, setRunning] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const checkCard = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState<{ key: string; data: ScenePreview } | null>(null)
   const [shown, setShown] = useState<{ id: string; bounds: Bounds } | null>(null)
+
+  // bring the check step into view once, when its images arrive
+  useEffect(() => { checkCard.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [seen])
 
   if (base.loading && !base.data) return <Spinner label="Loading map services…" />
   if (base.error || !base.data) return <ErrorBanner error={base.error ?? 'No data'} onRetry={base.reload} title="Map services unavailable" />
@@ -47,6 +58,16 @@ export function MapPage() {
   const preferredKey = loadPrefs().defaultModel ?? models.default
   const preferredFamily = usableModels.find((m) => m.key === preferredKey)?.family ?? 'transformer'
   const model = (s2Models.find((m) => m.family === preferredFamily) ?? s2Models[0] ?? usableModels[0])?.key ?? ''
+  const regionList = geo.data?.[0].regions ?? []
+  const outlines = geo.data?.[1]
+  const districtShapes = districts.data?.features ?? []
+  const picked = districtShapes.find((f) => f.properties?.name === district)
+  const boundary: GeoJSON.FeatureCollection | null = picked
+    ? { type: 'FeatureCollection', features: [picked] }
+    : outlines && stateName
+      ? { type: 'FeatureCollection', features: outlines.features.filter((f) => f.properties?.name === stateName) }
+      : (outlines ?? null)
+  const focusOn = (bbox: number[]) => setFocus({ west: bbox[0], south: bbox[1], east: bbox[2], north: bbox[3] })
   const size = aoi ? bboxSizeKm(aoi) : null
   const sizeProblem = size
     ? Math.max(size.width, size.height) > config.satellite.max_aoi_km
@@ -92,14 +113,30 @@ export function MapPage() {
     }
   }
 
+  const request = () => ({
+    provider, bbox: aoi!, t1_scene_id: pick.t1!, t2_scene_id: pick.t2!, model, ...(stateName ? { state: stateName } : {}),
+  })
+  const pairKey = JSON.stringify([provider, aoi, pick])
+  const preview = seen?.key === pairKey ? seen.data : null
+  const checkPair = async () => {
+    if (!aoi || !pick.t1 || !pick.t2) return
+    setChecking(true)
+    setError(null)
+    try {
+      setSeen({ key: pairKey, data: await api.previewScenes(request()) })
+    } catch (err) {
+      setError(toApiError(err))
+    } finally {
+      setChecking(false)
+    }
+  }
+
   const run = async () => {
     if (!aoi || !pick.t1 || !pick.t2 || !model) return
     setRunning(true)
     setError(null)
     try {
-      const created = await api.retrieveScenes({
-        provider, bbox: aoi, t1_scene_id: pick.t1, t2_scene_id: pick.t2, model,
-      })
+      const created = await api.retrieveScenes(request())
       notify('success', 'Imagery retrieved — running change detection.')
       navigate(`/results/${created.id}`)
     } catch (err) {
@@ -129,13 +166,32 @@ export function MapPage() {
 
   return (
     <>
-      <PageHeader
-        title="Interactive satellite map"
-        description="Search a place, draw an area of interest, pick an earlier and a later Sentinel-2 acquisition and run change detection on the retrieved, georeferenced imagery."
-      />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-4">
-          <Card>
+          <Card title="1 · Location" subtitle="Choose a state or district, search a place, then draw the area to analyse">
+            {regionList.length > 0 && (
+              <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                <select aria-label="State or Union Territory" className={inputClass} value={stateName}
+                  onChange={(e) => {
+                    setStateName(e.target.value)
+                    setDistrict('')
+                    const region = regionList.find((r) => r.name === e.target.value)
+                    if (region) focusOn(region.bbox)
+                  }}>
+                  <option value="">India · all states and Union Territories</option>
+                  {regionList.map((r) => <option key={r.name} value={r.name}>{r.name}{r.priority ? ' ★' : ''}</option>)}
+                </select>
+                <select aria-label="District" className={inputClass} value={district} disabled={!stateName}
+                  onChange={(e) => {
+                    setDistrict(e.target.value)
+                    const found = districtShapes.find((f) => f.properties?.name === e.target.value)
+                    if (found?.properties?.bbox) focusOn(found.properties.bbox)
+                  }}>
+                  <option value="">All districts</option>
+                  {districtShapes.map((f) => <option key={f.properties?.name}>{f.properties?.name}</option>)}
+                </select>
+              </div>
+            )}
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <form className="flex min-w-[220px] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void geocode() }}>
                 <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Search a place, e.g. Yelahanka, Bengaluru"
@@ -159,7 +215,7 @@ export function MapPage() {
                 ))}
               </ul>
             )}
-            <GeoMap aoi={aoi} drawing={drawing} focus={focus}
+            <GeoMap aoi={aoi} drawing={drawing} focus={focus} boundary={boundary}
               onDrawn={(bbox) => { setAoi(bbox); setDrawing(false); setCandidates(null) }}
               overlays={shown ? [
                 { key: `t2-${shown.id}`, url: artifactUrl(shown.id, 'map_t2'), bounds: shown.bounds, opacity: 1 },
@@ -176,7 +232,7 @@ export function MapPage() {
             <p className="mt-1 text-[11px] text-ink-500">Basemap tiles are for navigation only; analysis always uses retrieved, georeferenced scenes.</p>
           </Card>
 
-          <Card title="Georeferenced results" subtitle="Completed analyses with spatial reference — toggle one to display it on the map">
+          <Disclosure title="Show earlier results on this map">
             {georeferenced.length === 0 ? (
               <p className="text-sm text-ink-400">No georeferenced analysis yet. Run one from this page or from the Sentinel-2 bundled sample.</p>
             ) : (
@@ -194,11 +250,11 @@ export function MapPage() {
                 ))}
               </ul>
             )}
-          </Card>
+          </Disclosure>
         </div>
 
         <div className="space-y-4">
-          <Card title="Acquisition">
+          <Card title="2 · Dates and imagery" subtitle="Sentinel-2 Level-2A, 10 m">
             <div className="space-y-4">
               <Field label="Imagery provider" htmlFor="provider" hint={activeProvider?.description}>
                 <select id="provider" value={provider} onChange={(e) => { setProvider(e.target.value); setCandidates(null) }} className={inputClass}>
@@ -216,7 +272,7 @@ export function MapPage() {
               <DateWindow label="Earlier period (T1)" value={earlier} onChange={setEarlier} />
               <DateWindow label="Later period (T2)" value={later} onChange={setLater} />
               <Field label={`Maximum cloud cover · ${maxCloud}%`} htmlFor="cloud">
-                <input id="cloud" type="range" min={0} max={100} step={5} value={maxCloud} onChange={(e) => setMaxCloud(Number(e.target.value))} className="w-full accent-teal-400" />
+                <input id="cloud" type="range" min={0} max={100} step={5} value={maxCloud} onChange={(e) => setMaxCloud(Number(e.target.value))} className="w-full accent-accent-400" />
               </Field>
               <Button variant="secondary" className="w-full" disabled={!aoi || Boolean(sizeProblem)} loading={searching} onClick={search}>
                 <Search className="h-4 w-4" aria-hidden /> Find candidate scenes
@@ -227,13 +283,12 @@ export function MapPage() {
           {error && <ErrorBanner error={error} title="Satellite request failed" />}
 
           {candidates && (
-            <Card title="Candidate scenes" subtitle="Sorted by AOI coverage, then cloud cover">
+            <Card title="Candidate scenes" subtitle="3 · Pick one scene per period · cloud cover is for the whole scene">
               <SceneList title="T1 · earlier" scenes={candidates.t1} selected={pick.t1} onSelect={(id) => setPick((p) => ({ ...p, t1: id }))} />
               <div className="my-4 border-t border-ink-700/60" />
               <SceneList title="T2 · later" scenes={candidates.t2} selected={pick.t2} onSelect={(id) => setPick((p) => ({ ...p, t2: id }))} />
-              <Button variant="primary" className="mt-4 w-full py-2.5" loading={running}
-                disabled={!pick.t1 || !pick.t2 || !model || Boolean(activeProvider?.requires_credentials && !activeProvider.configured)} onClick={run}>
-                <Play className="h-4 w-4" aria-hidden /> Retrieve &amp; detect change
+              <Button className="mt-4 w-full py-2.5" loading={checking} disabled={!pick.t1 || !pick.t2 || Boolean(activeProvider?.requires_credentials && !activeProvider.configured)} onClick={checkPair}>
+                Preview and check images
               </Button>
               <p className="mt-2 text-xs text-ink-500">
                 Runs {model ? modelLabel(model) : 'no available model'}
@@ -243,6 +298,34 @@ export function MapPage() {
           )}
         </div>
       </div>
+
+      {preview && (
+        <div ref={checkCard}>
+        <Card className="mt-4" title="4 · Check the pair" subtitle={`${preview.width} × ${preview.height} px at 10 m, aligned on one grid`}>
+          <div className="grid gap-4 md:grid-cols-2">
+            {([['Before', preview.t1], ['After', preview.t2]] as const).map(([label, item]) => (
+              <figure key={label}>
+                <img src={item.preview} alt={`${label} scene`} className="pixelated w-full rounded-2xl border border-ink-700" />
+                <figcaption className="mt-2 text-sm text-ink-200">
+                  {label} · {String(item.acquired).slice(0, 10)} · cloud {item.cloud_cover != null ? `${item.cloud_cover.toFixed(1)}%` : 'n/a'}
+                  <span className="block truncate font-mono text-[11px] text-ink-500">{item.scene_id}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          {preview.location && (
+            <p className="mt-3 text-sm text-ink-200">
+              Covers {preview.location.districts.map((d) => `${d.name} (${d.percent.toFixed(0)}%)`).join(', ')} · {preview.location.states.map((v) => v.name).join(', ')}
+            </p>
+          )}
+          {preview.warnings.length > 0 && <div className="mt-3"><WarningList warnings={preview.warnings} /></div>}
+          <p className="mt-3 text-xs text-ink-500">Source: Sentinel-2 Level-2A, found through {activeProvider?.name ?? provider}. It is global imagery, not an Indian training dataset.</p>
+          <Button variant="primary" className="mt-4 w-full py-3" loading={running} disabled={!model} onClick={run}>
+            <Play className="h-4 w-4" aria-hidden /> Run change detection
+          </Button>
+        </Card>
+        </div>
+      )}
     </>
   )
 }

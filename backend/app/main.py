@@ -19,7 +19,7 @@ from backend.app.config import Settings, get_settings
 from backend.app.db import Database
 from backend.app.errors import install_error_handlers
 from backend.app.logging_conf import configure_logging
-from backend.app.routers import analyses, evaluation, satellite, system
+from backend.app.routers import analyses, evaluation, regions, satellite, system
 from backend.app.satellite.registry import ProviderRegistry
 from backend.app.services.analysis import AnalysisService
 from backend.app.services.model_manager import ModelManager
@@ -91,6 +91,7 @@ def create_app(settings: Settings | None = None, *, provider_transport: httpx.Ba
     app.include_router(analyses.router)
     app.include_router(evaluation.router)
     app.include_router(satellite.router)
+    app.include_router(regions.router)
     return app
 
 

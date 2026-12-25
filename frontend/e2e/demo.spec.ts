@@ -82,7 +82,7 @@ test('03 model comparison shows the real benchmark and live sample evaluation', 
 })
 
 test('04 manual upload of a GeoTIFF pair gives georeferenced results on the map', async ({ page }) => {
-  await page.goto('/new')
+  await page.goto('/new?source=upload')
   const inputs = page.locator('input[type=file]')
   await inputs.nth(0).setInputFiles(path.join(samples, 'sentinel2/bengaluru_north_t1.tif'))
   await inputs.nth(1).setInputFiles(path.join(samples, 'sentinel2/bengaluru_north_t2.tif'))
@@ -103,7 +103,7 @@ test('04 manual upload of a GeoTIFF pair gives georeferenced results on the map'
 })
 
 test('05 error handling: mismatched image sizes are rejected with a clear message', async ({ page }) => {
-  await page.goto('/new')
+  await page.goto('/new?source=upload')
   const inputs = page.locator('input[type=file]')
   await inputs.nth(0).setInputFiles(path.join(samples, 'levir/test_45_t1.png'))
   await inputs.nth(1).setInputFiles(path.join(samples, 'sentinel2/bengaluru_north_t2.preview.png'))

@@ -333,3 +333,22 @@ Evidence files: [`evidence/bugs/`](../evidence/bugs).
 - Docker build and run (Docker not installed on the development machine).
 - Load, concurrency, security penetration and long-running reliability.
 - Browsers other than Chromium; mobile devices.
+
+## Phase-2 checks, 25 December 2026 (Linux, CPU, real checkpoints)
+
+| Check | Result |
+|---|---|
+| pytest | 177 passed, 91% coverage |
+| ruff | clean |
+| Vitest, TypeScript, build | 22 passed, clean, builds |
+| Playwright `demo.spec.ts` (with `TV_INDIA_ONLY=false` for its Las Vegas sample) | 8 passed, 1 skipped (live satellite search) |
+| Bengaluru pair (no ground truth) | Bengaluru Urban 100%; 24.50% changed; 900.30 ha |
+| Mumbai pair (OSCD training city) | Sub Urban Mumbai 100%; 3.06% changed; workflow only, not an accuracy result |
+| LEVIR-CD test_45 | F1 92.20%, IoU 85.53% |
+
+Not run: anything on Windows or a GPU for this update, live satellite retrieval, Indian ground-truth evaluation.
+
+## Interface redesign, 25 December 2026 (Linux, CPU)
+
+pytest 178 passed; Vitest 22 passed; typecheck and build clean; Playwright 8 passed, 1 skipped (live satellite
+search, no network). The Sentinel-2 preview and retrieval path was tested with simulated provider responses only.

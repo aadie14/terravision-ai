@@ -110,7 +110,7 @@ export function SettingsPage() {
               </Field>
               <Field label={`Default overlay opacity · ${Math.round(prefs.overlayOpacity * 100)}%`} htmlFor="pref-opacity">
                 <input id="pref-opacity" type="range" min={0.1} max={1} step={0.05} value={prefs.overlayOpacity}
-                  onChange={(e) => setPrefs({ overlayOpacity: Number(e.target.value) })} className="w-full accent-teal-400" />
+                  onChange={(e) => setPrefs({ overlayOpacity: Number(e.target.value) })} className="w-full accent-accent-400" />
               </Field>
             </div>
           </Card>

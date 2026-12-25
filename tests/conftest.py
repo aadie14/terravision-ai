@@ -63,13 +63,16 @@ def with_building(img: np.ndarray, box: tuple[int, int, int, int] = (20, 20, 50,
 
 
 def geotiff_bytes(array: np.ndarray, *, crs: str | None = "EPSG:32643", origin: tuple[float, float] = (780000.0, 1450000.0),
-                  pixel: float = 10.0, dtype: str = "uint8", with_transform: bool = True) -> bytes:
+                  pixel: float = 10.0, dtype: str = "uint8", with_transform: bool = True,
+                  nodata: int | None = None) -> bytes:
     """Encode [H, W, 3] (or [H, W]) as an in-memory GeoTIFF."""
     bands = array[None] if array.ndim == 2 else np.transpose(array, (2, 0, 1))
     profile = {"driver": "GTiff", "height": bands.shape[1], "width": bands.shape[2], "count": bands.shape[0],
                "dtype": dtype}
     if crs:
         profile["crs"] = crs
+    if nodata is not None:
+        profile["nodata"] = nodata
     if with_transform:
         profile["transform"] = from_origin(origin[0], origin[1], pixel, pixel)
     with rasterio.MemoryFile() as mem:
@@ -126,6 +129,7 @@ def settings(tmp_path: Path, checkpoint_dir: Path, samples_dir: Path) -> Setting
         samples_dir=samples_dir, device="cpu", default_model="fc_siam_diff", max_upload_mb=2,
         min_image_side=32, max_image_side=1024, tile_overlap=32, inference_batch_size=2,
         cdse_client_id="", cdse_client_secret="", log_level="WARNING",
+        india_only=False,  # legacy tests use international fixtures; India scope is covered in test_regions.py
     )
 
 

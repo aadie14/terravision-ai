@@ -1,0 +1,10 @@
+flowchart TD
+  A[Before and after images] --> B[Type, size and integrity checks]
+  B --> C{Georeferenced?}
+  C -->|yes| D[Reproject after image onto before grid]
+  C -->|no| E[Require identical dimensions]
+  D --> F[Valid-data mask, offset and saturation checks]
+  E --> F
+  F --> H[8-bit RGB tiles, training normalisation]
+  D --> I[Footprint to WGS84]
+  I --> J[Intersect with State, District, Sub-district]

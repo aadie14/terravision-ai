@@ -120,6 +120,7 @@
     },
     {
       "id": "sentinel2-bengaluru-north",
+      "country": "India",
       "name": "Sentinel-2 north Bengaluru 2019 vs 2025 (georeferenced)",
       "description": "Sentinel-2 L2A true-colour, 657x560 px at 10 m/pixel, EPSG:32643. Scenes S2A_43PGQ_20190315_0_L2A and S2B_43PGQ_20250206_0_L2A. No ground truth. Real-world demo for the Sentinel-2 (OSCD-trained) models; no ground truth.",
       "dataset": "Sentinel-2 L2A (Earth Search)",

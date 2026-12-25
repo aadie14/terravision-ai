@@ -7,12 +7,14 @@ import logging
 import shutil
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from rasterio.crs import CRS
 from rasterio.transform import Affine
+from rasterio.warp import transform_geom
 from sqlalchemy import select
 
 from backend.app.config import Settings
@@ -20,8 +22,15 @@ from backend.app.db import Analysis, Database, utcnow
 from backend.app.errors import AppError, NotFoundError
 from backend.app.services import artifacts
 from backend.app.services import geo as geo_service
-from backend.app.services.imaging import GeoInfo, LoadedImage, pair_sanity_warnings
+from backend.app.services.imaging import (
+    GeoInfo,
+    LoadedImage,
+    combined_valid,
+    pair_sanity_warnings,
+    quality_checks,
+)
 from backend.app.services.model_manager import ModelManager
+from backend.app.services.regions import footprint_location, locate
 from ml.models.registry import MODEL_SPECS
 
 log = logging.getLogger("terravision.analysis")
@@ -44,6 +53,24 @@ def _load_geo(folder: Path) -> GeoInfo | None:
         return None
     data = json.loads(path.read_text())
     return GeoInfo(CRS.from_wkt(data["crs_wkt"]), Affine(*data["transform"]), data["width"], data["height"])
+
+
+def footprint_ring(geo: GeoInfo, steps: int = 20) -> list[tuple[float, float]]:
+    """The raster outline as densified (lon, lat) vertices."""
+    west, south, east, north = geo.bounds
+    corners = [(west, south), (east, south), (east, north), (west, north), (west, south)]
+    points = [(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
+              for (x0, y0), (x1, y1) in pairwise(corners) for i in range(steps)]
+    ring = transform_geom(geo.crs, "EPSG:4326", {"type": "LineString", "coordinates": [*points, points[0]]})
+    return [tuple(p) for p in ring["coordinates"]]
+
+
+def _read_valid(folder: Path) -> np.ndarray | None:
+    path = folder / "valid.png"
+    if not path.is_file():
+        return None
+    with Image.open(path) as img:
+        return np.asarray(img.convert("L")) > 127
 
 
 def _read_rgb(path: Path) -> np.ndarray:
@@ -82,7 +109,12 @@ class AnalysisService:
     def create(self, *, t1: LoadedImage, t2: LoadedImage, truth: np.ndarray | None, model_key: str,
                threshold: float, source: str, name: str, inputs: dict, warnings: list[str]) -> Analysis:
         self.validate_request(model_key, threshold)
+        valid = combined_valid(t1, t2)
+        if valid is not None and not valid.any():
+            raise AppError("NO_VALID_PIXELS", "The two images have no pixel with data in common", status=422)
         sanity, stats = pair_sanity_warnings(t1.array, t2.array)
+        quality, quality_stats = quality_checks(t1.array, t2.array, valid)
+        sanity, stats = [*sanity, *quality], {**stats, **quality_stats}
         analysis_id = new_id()
         folder = self.folder(analysis_id)
         folder.mkdir(parents=True)
@@ -91,6 +123,8 @@ class AnalysisService:
             artifacts.save_png(folder / "t2.png", t2.array)
             if truth is not None:
                 artifacts.save_png(folder / "ground_truth.png", truth.astype(np.uint8) * 255)
+            if valid is not None:
+                artifacts.save_png(folder / "valid.png", valid.astype(np.uint8) * 255)
             geo = t1.geo or t2.geo
             if geo is not None:
                 _save_geo(folder, geo)
@@ -120,7 +154,7 @@ class AnalysisService:
         analysis_id = new_id()
         folder = self.folder(analysis_id)
         folder.mkdir(parents=True)
-        for name in ("t1.png", "t2.png", "ground_truth.png", "geo.json"):
+        for name in ("t1.png", "t2.png", "ground_truth.png", "geo.json", "valid.png"):
             if (src_folder / name).is_file():
                 shutil.copy2(src_folder / name, folder / name)
         row = Analysis(
@@ -166,6 +200,7 @@ class AnalysisService:
             row.status, row.started_at = "running", utcnow()
             session.commit()
             model_key, threshold = row.model_key, row.threshold
+            min_region = int((row.inputs or {}).get("min_region_pixels") or 0)
 
         t1, t2 = _read_rgb(folder / "t1.png"), _read_rgb(folder / "t2.png")
         truth = None
@@ -178,10 +213,12 @@ class AnalysisService:
         prob_u8 = artifacts.probability_to_uint8(result.probability)
         artifacts.save_png(folder / "probability.png", prob_u8)
         artifacts.save_png(folder / "confidence.png", artifacts.render_confidence(prob_u8))
+        artifacts.save_png(folder / "uncertainty.png", artifacts.render_uncertainty(prob_u8))
         ckpt = self.models.describe(model_key)["checkpoint"]
         tags = {"TERRAVISION_MODEL": model_key, "TERRAVISION_CHECKPOINT": ckpt["version"]}
         outputs = artifacts.build_outputs(folder, t2=t2, prob_u8=prob_u8, threshold=threshold, truth=truth,
-                                          geo=geo, tags=tags)
+                                          geo=geo, tags=tags, valid=_read_valid(folder),
+                                          min_region_pixels=min_region)
         if geo is not None:
             rgba = np.dstack([t2, np.full(t2.shape[:2], 255, dtype=np.uint8)])
             geo_service.web_mercator_overlay(folder / "map_t2.png", rgba, geo)
@@ -198,6 +235,9 @@ class AnalysisService:
             "has_ground_truth": truth is not None,
             **outputs,
         }
+        if geo is not None:
+            results["region"] = locate(geo.bounds_wgs84())
+            results["location"] = footprint_location(footprint_ring(geo))
         self._write_results(folder, results)
         with self.db.session() as session:
             row = session.get(Analysis, analysis_id)
@@ -218,7 +258,7 @@ class AnalysisService:
         (folder / "results.json").write_text(json.dumps(results, indent=2))
 
     # ------------------------------------------------------------ re-threshold
-    def rethreshold(self, analysis_id: str, threshold: float) -> Analysis:
+    def rethreshold(self, analysis_id: str, threshold: float, min_region_pixels: int | None = None) -> Analysis:
         if not 0.0 < threshold < 1.0:
             raise AppError("INVALID_THRESHOLD", "Threshold must be between 0 and 1 (exclusive)", status=422)
         folder = self.folder(analysis_id)
@@ -238,7 +278,10 @@ class AnalysisService:
             tags = {"TERRAVISION_MODEL": row.model_key,
                     "TERRAVISION_CHECKPOINT": results.get("model", {}).get("checkpoint", {}).get("version", "")}
             outputs = artifacts.build_outputs(folder, t2=_read_rgb(folder / "t2.png"), prob_u8=prob_u8,
-                                              threshold=threshold, truth=truth, geo=_load_geo(folder), tags=tags)
+                                              threshold=threshold, truth=truth, geo=_load_geo(folder), tags=tags,
+                                              valid=_read_valid(folder), min_region_pixels=int(
+                                                  results.get("min_region_pixels", 0)
+                                                  if min_region_pixels is None else min_region_pixels))
             results.update(outputs)
             self._write_results(folder, results)
             row.results, row.threshold = results, threshold

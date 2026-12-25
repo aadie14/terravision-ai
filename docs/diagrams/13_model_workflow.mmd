@@ -1,0 +1,11 @@
+flowchart TD
+  T1[Before tile] --> E1[Shared encoder]
+  T2[After tile] --> E2[Shared encoder]
+  E1 --> D[Multi-scale feature difference]
+  E2 --> D
+  D --> DEC[FPN or U-Net decoder]
+  DEC --> P[Change probability per pixel]
+  P --> BL[Blend overlapping tiles]
+  BL --> TH[Threshold, drop no-data and small regions]
+  TH --> OUT[Mask, overlay, regions, areas]
+  BL --> UNC[Uncertainty = entropy]

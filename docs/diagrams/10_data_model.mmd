@@ -1,0 +1,29 @@
+erDiagram
+  ANALYSIS {
+    string id PK
+    string name
+    string status
+    string source
+    string model_key
+    float threshold
+    int width
+    int height
+    bool georeferenced
+    bool has_ground_truth
+    json inputs
+    json results
+    float changed_fraction
+    float inference_seconds
+  }
+  EVALUATION_RUN {
+    string id PK
+    string dataset
+    int num_pairs
+    float threshold
+    json results
+  }
+  ANALYSIS ||--o{ ARTEFACT_FILE : "stored in storage/analyses/id"
+  ARTEFACT_FILE {
+    string name
+    string media_type
+  }

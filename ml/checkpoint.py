@@ -70,14 +70,26 @@ def read_checkpoint(path: Path) -> dict:
     return payload
 
 
+def verify_checksum(path: Path) -> None:
+    """Compare against ``SHA256SUMS.txt`` next to the checkpoint, when that file lists it."""
+    listing = path.parent / "SHA256SUMS.txt"
+    if not listing.is_file():
+        return
+    for line in listing.read_text(encoding="utf-8-sig").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == path.name and parts[0].lower() != file_sha256(path):
+            raise CheckpointError(f"Checkpoint {path.name} failed SHA-256 verification")
+
+
 def load_model(path: Path, expected_key: str | None = None) -> tuple[nn.Module, dict]:
     """Build the architecture named in the checkpoint and load its weights strictly."""
     payload = read_checkpoint(path)
+    verify_checksum(path)
     key = payload["model_key"]
     if expected_key is not None and key != expected_key:
         raise CheckpointError(f"Checkpoint {path.name} holds '{key}' weights, expected '{expected_key}'")
     kwargs = dict(payload["model_kwargs"])
-    if key == "swin_siamese":
+    if key.startswith("swin_siamese"):
         kwargs["pretrained_backbone"] = False  # all weights come from the checkpoint
     model = build_model(key, **kwargs)
     try:

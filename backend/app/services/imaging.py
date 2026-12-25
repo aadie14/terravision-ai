@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import logging
 import warnings
@@ -68,6 +69,7 @@ class LoadedImage:
     format: str
     geo: GeoInfo | None = None
     notes: list[str] = field(default_factory=list)
+    valid: np.ndarray | None = None  # bool [H, W]; False marks no-data pixels. None: everything is valid
 
     @property
     def height(self) -> int:
@@ -133,6 +135,7 @@ def _load_tiff(name: str, data: bytes, min_side: int, max_side: int) -> LoadedIm
                     raise AppError("UNSUPPORTED_CHANNELS",
                                    f"'{name}' has {src.count} bands; 1 or at least 3 are required", status=422)
                 bands = src.read(indexes)
+                valid = src.dataset_mask() > 0
                 nodata_mask = None
                 if src.nodata is not None:
                     nodata_mask = np.all(bands == src.nodata, axis=0)
@@ -162,7 +165,8 @@ def _load_tiff(name: str, data: bytes, min_side: int, max_side: int) -> LoadedIm
     except (RasterioIOError, ValueError, OSError) as exc:
         raise AppError("CORRUPTED_IMAGE", f"'{name}' could not be decoded as a TIFF raster", status=422) from exc
     array = np.ascontiguousarray(np.transpose(bands, (1, 2, 0)))
-    return LoadedImage(array, "tiff", geo, notes)
+    valid = valid & np.isfinite(array).all(axis=2)
+    return LoadedImage(array, "tiff", geo, notes, None if valid.all() else valid)
 
 
 def load_image(filename: str, data: bytes, *, min_side: int, max_side: int) -> LoadedImage:
@@ -183,11 +187,13 @@ def load_image(filename: str, data: bytes, *, min_side: int, max_side: int) -> L
             if img.mode != "RGB":
                 notes.append(f"Converted from {img.mode} to RGB.")
             array = np.asarray(img.convert("RGB"), dtype=np.uint8)
+            alpha = np.asarray(img.convert("RGBA"))[..., 3] > 0 if img.mode in {"RGBA", "LA", "P"} else None
     except AppError:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
         raise AppError("CORRUPTED_IMAGE", f"'{name}' is corrupted or cannot be decoded", status=422) from exc
-    return LoadedImage(np.ascontiguousarray(array), fmt, None, notes)
+    return LoadedImage(np.ascontiguousarray(array), fmt, None, notes,
+                       None if alpha is None or alpha.all() else alpha)
 
 
 def load_mask(filename: str, data: bytes, *, expected_shape: tuple[int, int], max_side: int) -> np.ndarray:
@@ -241,13 +247,19 @@ def align_pair(t1: LoadedImage, t2: LoadedImage) -> tuple[LoadedImage, LoadedIma
             src_transform=t2.geo.transform, src_crs=t2.geo.crs,
             dst_transform=t1.geo.transform, dst_crs=t1.geo.crs, resampling=Resampling.bilinear,
         )
+        source_valid = t2.valid if t2.valid is not None else np.ones((t2.height, t2.width), dtype=bool)
+        dest_valid = np.zeros((t1.height, t1.width), dtype=np.uint8)
+        reproject(source=source_valid.astype(np.uint8), destination=dest_valid, src_transform=t2.geo.transform,
+                  src_crs=t2.geo.crs, dst_transform=t1.geo.transform, dst_crs=t1.geo.crs,
+                  resampling=Resampling.nearest)
         what = "reprojected" if t1.geo.crs != t2.geo.crs else "resampled"
         warnings_out.append(
             f"T2 was {what} onto the T1 grid ({t2.geo.crs.to_string()} -> {t1.geo.crs.to_string()}, "
             f"bilinear)."
         )
         aligned = LoadedImage(np.ascontiguousarray(np.transpose(dest, (1, 2, 0))), t2.format,
-                              GeoInfo(t1.geo.crs, t1.geo.transform, t1.width, t1.height), t2.notes)
+                              GeoInfo(t1.geo.crs, t1.geo.transform, t1.width, t1.height), t2.notes,
+                              None if dest_valid.all() else dest_valid > 0)
         return t1, aligned, warnings_out
 
     if (t1.height, t1.width) != (t2.height, t2.width):
@@ -259,7 +271,8 @@ def align_pair(t1: LoadedImage, t2: LoadedImage) -> tuple[LoadedImage, LoadedIma
         warnings_out.append("Only one of the two images is georeferenced; pixel alignment is assumed and "
                             "the available georeferencing is used for both.")
         geo = t1.geo or t2.geo
-        t1, t2 = (LoadedImage(t1.array, t1.format, geo, t1.notes), LoadedImage(t2.array, t2.format, geo, t2.notes))
+        t1, t2 = (LoadedImage(t1.array, t1.format, geo, t1.notes, t1.valid),
+                  LoadedImage(t2.array, t2.format, geo, t2.notes, t2.valid))
     return t1, t2, warnings_out
 
 
@@ -308,3 +321,68 @@ def pair_sanity_warnings(t1: np.ndarray, t2: np.ndarray) -> tuple[list[str], dic
         if float(img.std()) < 2.0:
             notes.append(f"{label} is almost uniform (no visible content).")
     return notes, stats
+
+
+def combined_valid(t1: LoadedImage, t2: LoadedImage) -> np.ndarray | None:
+    """Pixels that hold data in both images (None when every pixel does)."""
+    masks = [m for m in (t1.valid, t2.valid) if m is not None]
+    if not masks:
+        return None
+    return np.logical_and.reduce(masks)
+
+
+def estimate_shift(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
+    """Global translation (dx, dy in pixels of ``a``) between two images, and the peak response (0..1).
+
+    Phase correlation of gradient magnitudes. It detects a uniform offset only, not rotation or local warping.
+    """
+    scale = min(1.0, 1024 / max(a.shape[:2]))
+
+    def edges(img: np.ndarray) -> np.ndarray:
+        gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+        if scale < 1.0:
+            gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        gray = gray.astype(np.float32)
+        return cv2.magnitude(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
+
+    ea, eb = edges(a), edges(b)
+    window = cv2.createHanningWindow((ea.shape[1], ea.shape[0]), cv2.CV_32F)
+    (dx, dy), response = cv2.phaseCorrelate(ea, eb, window)
+    return dx / scale, dy / scale, float(response)
+
+
+SHIFT_WARNING_PX = 2.0
+SHIFT_MIN_RESPONSE = 0.05  # below this the peak is too weak to say anything about alignment
+
+
+def quality_checks(t1: np.ndarray, t2: np.ndarray, valid: np.ndarray | None) -> tuple[list[str], dict]:
+    """Non-blocking checks for offset, missing data and very bright (possibly cloudy) areas."""
+    notes: list[str] = []
+    stats: dict = {"valid_percent": 100.0 if valid is None else round(100.0 * float(valid.mean()), 2)}
+    if stats["valid_percent"] < 100.0:
+        notes.append(f"{100 - stats['valid_percent']:.1f}% of pixels have no data in at least one image and are "
+                     "excluded from the change mask and statistics.")
+    if not np.array_equal(t1, t2):
+        dx, dy, response = estimate_shift(t1, t2)
+        stats["estimated_shift_px"] = [round(dx, 1), round(dy, 1)]
+        stats["shift_response"] = round(response, 3)
+        if response >= SHIFT_MIN_RESPONSE and max(abs(dx), abs(dy)) >= SHIFT_WARNING_PX:
+            notes.append(f"The images appear offset by about {dx:.0f} px horizontally and {dy:.0f} px vertically. "
+                         "Mis-registration can be reported as change; co-register the pair and run again.")
+    for label, img in (("T1", t1), ("T2", t2)):
+        area = img if valid is None else img[valid]
+        bright = 100.0 * float((area.reshape(-1, 3).min(axis=1) >= 235).mean()) if area.size else 0.0
+        stats[f"{label.lower()}_very_bright_percent"] = round(bright, 2)
+        if bright >= 5.0:
+            notes.append(f"{label}: {bright:.0f}% of pixels are near-white, which may be cloud, haze or saturation. "
+                         "Clouds and shadows are not masked (no cloud band is available in RGB uploads).")
+    return notes, stats
+
+
+def preview_data_url(array: np.ndarray, side: int = 640) -> str:
+    """Small JPEG of an RGB array as a data URL, so a pair can be seen before a model runs."""
+    thumb = Image.fromarray(array)
+    thumb.thumbnail((side, side))
+    buffer = io.BytesIO()
+    thumb.save(buffer, format="JPEG", quality=85)
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
