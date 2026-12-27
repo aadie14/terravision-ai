@@ -58,13 +58,13 @@ export function SettingsPage() {
               {data[3].models.map((m) => (
                 <li key={m.key} className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-medium text-ink-100">{m.display_name}</div>
-                    <div className="truncate font-mono text-[11px] text-ink-500">{m.checkpoint?.version ?? m.checkpoint_file}</div>
+                    <div className="font-medium text-ink">{m.display_name}</div>
+                    <div className="truncate font-mono text-[11px] text-subtle">{m.checkpoint?.version ?? m.checkpoint_file}</div>
                     {!m.available && <div className="text-xs text-bad">{m.unavailable_reason}</div>}
                   </div>
                   <div className="shrink-0 text-right text-xs">
                     <Check ok={m.available} label={m.available ? 'available' : 'unavailable'} />
-                    <div className="mt-0.5 text-ink-500">{m.loaded ? 'in memory' : 'loads on first use'}</div>
+                    <div className="mt-0.5 text-subtle">{m.loaded ? 'in memory' : 'loads on first use'}</div>
                   </div>
                 </li>
               ))}
@@ -76,10 +76,10 @@ export function SettingsPage() {
               {data[4].providers.map((p) => (
                 <li key={p.key}>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-medium text-ink-100">{p.name}</span>
+                    <span className="font-medium text-ink">{p.name}</span>
                     <Check ok={p.configured} label={p.configured ? 'ready' : 'credentials required'} />
                   </div>
-                  <p className="mt-0.5 text-xs text-ink-400">{p.data_license}</p>
+                  <p className="mt-0.5 text-xs text-muted">{p.data_license}</p>
                   {!p.verified && p.requires_credentials && (
                     <p className="mt-0.5 text-xs text-warn">Retrieval implemented against the documented API but not verified end-to-end (no credentials available).</p>
                   )}
@@ -110,7 +110,7 @@ export function SettingsPage() {
               </Field>
               <Field label={`Default overlay opacity · ${Math.round(prefs.overlayOpacity * 100)}%`} htmlFor="pref-opacity">
                 <input id="pref-opacity" type="range" min={0.1} max={1} step={0.05} value={prefs.overlayOpacity}
-                  onChange={(e) => setPrefs({ overlayOpacity: Number(e.target.value) })} className="w-full accent-accent-400" />
+                  onChange={(e) => setPrefs({ overlayOpacity: Number(e.target.value) })} className="w-full accent-forest" />
               </Field>
             </div>
           </Card>

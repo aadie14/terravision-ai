@@ -15,7 +15,7 @@ import { SettingsPage } from './pages/Settings'
 
 function NotFound() {
   return (
-    <EmptyState icon={<Compass className="h-8 w-8" />} title="Page not found" action={<Link className="text-accent-300 underline" to="/">Back to overview</Link>}>
+    <EmptyState icon={<Compass className="h-8 w-8" />} title="Page not found" action={<Link className="text-forest underline underline-offset-4" to="/">Back to overview</Link>}>
       This address does not match any TerraVision page.
     </EmptyState>
   )

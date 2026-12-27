@@ -6,7 +6,7 @@ import { Disclosure } from '../components/Disclosure'
 import { IndiaMap } from '../components/IndiaMap'
 import { Button, Card, EmptyState, ErrorBanner, Spinner, StatCard } from '../components/ui'
 import { api, artifactUrl } from '../lib/api'
-import { dateTime, num, pct } from '../lib/format'
+import { dateTime, MODEL_COLORS, num, pct } from '../lib/format'
 import type { AnalysisSummary } from '../lib/types'
 import { useAsync } from '../lib/hooks'
 
@@ -30,9 +30,9 @@ export function OverviewPage() {
     <>
       <section className="surface relative mb-5 overflow-hidden px-6 py-8 sm:px-10">
         <div className="relative z-10 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-300">Geospatial intelligence · India</p>
-          <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-ink-100">See what changed on the ground, district by district.</h1>
-          <p className="mt-3 text-ink-300">Compare two Sentinel-2 or uploaded images of the same place. TerraVision marks predicted change, measures it and names the location from the image coordinates.</p>
+          <p className="eyebrow">Geospatial intelligence · India</p>
+          <h1 className="mt-3 font-serif text-5xl font-medium leading-[1.1] tracking-tight text-ink">See what changed on the ground, district by district.</h1>
+          <p className="mt-3 text-soft">Compare two Sentinel-2 or uploaded images of the same place. TerraVision marks predicted change, measures it and names the location from the image coordinates.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/new"><Button variant="primary" className="px-5 py-2.5"><PlusCircle className="h-4 w-4" aria-hidden /> New analysis</Button></Link>
             <Link to="/history"><Button className="px-5 py-2.5">Open history <ArrowRight className="h-4 w-4" aria-hidden /></Button></Link>
@@ -56,13 +56,13 @@ export function OverviewPage() {
 
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="Indian geographic coverage" subtitle={stats.states_covered?.length ? 'Highlighted: states with a completed analysis' : 'States light up once analysed'}>
-          {geo.data?.features ? <IndiaMap shapes={geo.data} highlighted={stats.states_covered ?? []} /> : <p className="py-16 text-center text-sm text-ink-500">Boundary map unavailable.</p>}
+          {geo.data?.features ? <IndiaMap shapes={geo.data} highlighted={stats.states_covered ?? []} /> : <p className="py-16 text-center text-sm text-subtle">Boundary map unavailable.</p>}
         </Card>
         <LatestAnalysis item={recent.items.find((a) => a.status === 'completed')} />
       </div>
 
       <Card className="mt-5" title="Recent analyses"
-        action={<Link to="/history" className="text-xs text-accent-300 hover:underline">View all</Link>}>
+        action={<Link to="/history" className="text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">View all</Link>}>
         {recent.items.length === 0 ? (
           <EmptyState icon={<Activity className="h-8 w-8" />} title="No analyses yet"
             action={<Link to="/new"><Button variant="primary">Run your first analysis</Button></Link>}>
@@ -77,17 +77,17 @@ export function OverviewPage() {
       <div className="grid gap-4 lg:grid-cols-4">
         <StatCard label="Failed" value={num(stats.failed)} tone={stats.failed ? 'bad' : 'default'} hint="analyses that did not finish" />
         <Card title="Models" subtitle={`${available.length} of ${models.models.length} available`}
-          action={<Link to="/compare" className="text-xs text-accent-300 hover:underline">Compare</Link>}>
+          action={<Link to="/compare" className="text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">Compare</Link>}>
           <ul className="space-y-3">
             {models.models.map((m) => (
               <li key={m.key} className="flex items-start gap-3">
-                <Boxes className={`mt-0.5 h-4 w-4 shrink-0 ${m.available ? 'text-accent-400' : 'text-ink-500'}`} aria-hidden />
+                <Boxes className={`mt-0.5 h-4 w-4 shrink-0 ${m.available ? 'text-forest' : 'text-subtle'}`} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="truncate font-medium text-ink-100">{m.display_name}</span>
+                    <span className="truncate font-medium text-ink">{m.display_name}</span>
                     <span className={m.available ? 'text-xs text-ok' : 'text-xs text-bad'}>{m.available ? 'ready' : 'unavailable'}</span>
                   </div>
-                  <p className="mt-0.5 text-xs text-ink-400">
+                  <p className="mt-0.5 text-xs text-muted">
                     {m.benchmark?.f1 != null
                       ? `${m.benchmark.dataset ?? 'Test'} test F1 ${pct(m.benchmark.f1, 2)} · IoU ${pct(m.benchmark.iou, 2)}`
                       : m.available ? 'Not benchmarked yet' : (m.unavailable_reason ?? 'No checkpoint')}
@@ -100,49 +100,49 @@ export function OverviewPage() {
 
         <Card title="Compute" subtitle="Inference device used by the API">
           <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${gpu ? 'bg-accent-500/15 text-accent-300' : 'bg-warn/15 text-warn'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${gpu ? 'bg-sage text-forest' : 'bg-warn/15 text-warn'}`}>
               <Cpu className="h-5 w-5" aria-hidden />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-ink-100">{gpu ? system.compute.gpu_name : 'CPU (no CUDA device)'}</div>
-              <div className="text-xs text-ink-400">
+              <div className="truncate text-sm font-semibold text-ink">{gpu ? system.compute.gpu_name : 'CPU (no CUDA device)'}</div>
+              <div className="text-xs text-muted">
                 {gpu ? `CUDA ${system.compute.cuda_version} · mixed precision ${system.compute.amp ? 'on' : 'off'}` : 'GPU acceleration unavailable — inference is slower'}
               </div>
             </div>
           </div>
           {gpu && system.compute.gpu_memory_total_mb != null && system.compute.gpu_memory_free_mb != null && (
             <div className="mt-4">
-              <div className="mb-1 flex justify-between text-xs text-ink-400">
+              <div className="mb-1 flex justify-between text-xs text-muted">
                 <span>GPU memory in use</span>
                 <span className="tabular">
                   {num(system.compute.gpu_memory_total_mb - system.compute.gpu_memory_free_mb)} / {num(system.compute.gpu_memory_total_mb)} MB
                 </span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-ink-700">
-                <div className="h-full rounded-full bg-accent-400"
+              <div className="h-2 overflow-hidden rounded-full bg-sage">
+                <div className="h-full rounded-full bg-forest"
                   style={{ width: `${Math.min(100, ((system.compute.gpu_memory_total_mb - system.compute.gpu_memory_free_mb) / system.compute.gpu_memory_total_mb) * 100)}%` }} />
               </div>
             </div>
           )}
-          <p className="mt-4 text-xs text-ink-500">PyTorch {system.compute.torch} · Python {system.platform.python} · {system.platform.os}</p>
+          <p className="mt-4 text-xs text-subtle">PyTorch {system.compute.torch} · Python {system.platform.python} · {system.platform.os}</p>
         </Card>
 
         <Card title="Runs per model" subtitle="All analyses stored in the database">
           {Object.keys(stats.by_model).length === 0 ? (
-            <p className="text-sm text-ink-400">No analyses have been run yet.</p>
+            <p className="text-sm text-muted">No analyses have been run yet.</p>
           ) : (
             <ul className="space-y-3">
               {models.models.map((m) => {
                 const count = stats.by_model[m.key] ?? 0
                 return (
                   <li key={m.key}>
-                    <div className="mb-1 flex justify-between text-xs text-ink-300">
+                    <div className="mb-1 flex justify-between text-xs text-soft">
                       <span>{m.display_name}</span>
                       <span className="tabular">{count}</span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-ink-700">
-                      <div className={`h-full rounded-full ${m.family === 'transformer' ? 'bg-accent-400' : 'bg-amber-500'}`}
-                        style={{ width: `${stats.total ? (count / stats.total) * 100 : 0}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-sage">
+                      <div className={`h-full rounded-full `}
+                        style={{ width: `${stats.total ? (count / stats.total) * 100 : 0}%`, background: MODEL_COLORS[m.key] ?? '#5f6961' }} />
                     </div>
                   </li>
                 )
@@ -161,7 +161,7 @@ function LatestAnalysis({ item }: { item?: AnalysisSummary }) {
   if (!item) {
     return (
       <Card title="Latest analysis">
-        <p className="py-16 text-center text-sm text-ink-500">Nothing completed yet.</p>
+        <p className="py-16 text-center text-sm text-subtle">Nothing completed yet.</p>
       </Card>
     )
   }
@@ -169,12 +169,12 @@ function LatestAnalysis({ item }: { item?: AnalysisSummary }) {
   const geospatial = full.data?.results?.geospatial
   return (
     <Card title="Latest analysis" subtitle={dateTime(item.created_at)}
-      action={<Link to={`/results/${item.id}`} className="text-xs text-accent-300 hover:underline">Open</Link>}>
-      <div className="relative overflow-hidden rounded-2xl border border-ink-700">
+      action={<Link to={`/results/${item.id}`} className="text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">Open</Link>}>
+      <div className="relative overflow-hidden rounded-2xl border border-rule">
         <img src={artifactUrl(item.id, 'overlay')} alt="Latest change overlay" className="aspect-[16/9] w-full object-cover" />
       </div>
-      <p className="mt-4 truncate text-sm font-semibold text-ink-100">{found?.primary_district ? `${found.primary_district}, ${found.primary_state}` : 'Location not available from imagery'}</p>
-      <p className="tabular mt-1 text-sm text-ink-400">
+      <p className="mt-4 truncate text-sm font-semibold text-ink">{found?.primary_district ? `${found.primary_district}, ${found.primary_state}` : 'Location not available from imagery'}</p>
+      <p className="tabular mt-1 text-sm text-muted">
         {pct(item.changed_fraction)} of pixels changed{geospatial ? ` · ${(geospatial.changed_area_m2 / 1e4).toFixed(2)} ha` : ''}
       </p>
     </Card>

@@ -30,11 +30,11 @@ export function ResearchPage() {
           <ol className="space-y-1.5">
             {PIPELINE.map(([step, detail], i) => (
               <li key={step}>
-                <div className="rounded-lg border border-ink-700 bg-ink-900/60 px-3 py-2">
-                  <div className="text-sm font-medium text-ink-100">{step}</div>
-                  <div className="text-xs text-ink-400">{detail}</div>
+                <div className="rounded-lg border border-rule bg-paper px-3 py-2">
+                  <div className="text-sm font-medium text-ink">{step}</div>
+                  <div className="text-xs text-muted">{detail}</div>
                 </div>
-                {i < PIPELINE.length - 1 && <ArrowDown className="mx-auto my-0.5 h-4 w-4 text-ink-500" aria-hidden />}
+                {i < PIPELINE.length - 1 && <ArrowDown className="mx-auto my-0.5 h-4 w-4 text-subtle" aria-hidden />}
               </li>
             ))}
           </ol>
@@ -57,7 +57,7 @@ export function ResearchPage() {
               ['Task', 'Binary building / urban change'],
               ['Licence', 'Academic use only'],
             ]} />
-            <p className="mt-3 text-xs text-ink-500">
+            <p className="mt-3 text-xs text-subtle">
               Models are only validated for this domain{data ? ` (${data[1].training_domain})` : ''}. Other sensors, resolutions and change types
               (deforestation, disaster damage) are out-of-distribution until trained and evaluated on suitable datasets in Phase 2.
             </p>
@@ -66,22 +66,22 @@ export function ResearchPage() {
       </div>
 
       <Card className="mt-4" title="Literature" subtitle={`${references.length} peer-reviewed sources · bibliographic data verified against Crossref`}>
-        <ul className="divide-y divide-ink-700/60">
+        <ul className="divide-y divide-rule">
           {references.map((ref) => (
             <li key={ref.id} className="py-4 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink-100">{ref.title}</p>
-                  <p className="mt-0.5 text-xs text-ink-400">{ref.authors} ({ref.year}). {ref.venue}.</p>
+                  <p className="text-sm font-medium text-ink">{ref.title}</p>
+                  <p className="mt-0.5 text-xs text-muted">{ref.authors} ({ref.year}). {ref.venue}.</p>
                 </div>
-                <a href={`https://doi.org/${ref.doi}`} target="_blank" rel="noreferrer noopener" className="flex shrink-0 items-center gap-1 text-xs text-accent-300 hover:underline">
+                <a href={`https://doi.org/${ref.doi}`} target="_blank" rel="noreferrer noopener" className="flex shrink-0 items-center gap-1 text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">
                   doi:{ref.doi} <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               </div>
               <div className="mt-2"><Tag>{ref.topic}</Tag></div>
-              <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-xs text-ink-300 md:grid-cols-2">
-                <div><dt className="inline font-medium text-ink-200">Approach: </dt><dd className="inline">{ref.approach}</dd></div>
-                <div><dt className="inline font-medium text-ink-200">Relevance: </dt><dd className="inline">{ref.relevance}</dd></div>
+              <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-xs text-soft md:grid-cols-2">
+                <div><dt className="inline font-medium text-soft">Approach: </dt><dd className="inline">{ref.approach}</dd></div>
+                <div><dt className="inline font-medium text-soft">Relevance: </dt><dd className="inline">{ref.relevance}</dd></div>
                 <div><dt className="inline font-medium text-ok">Strength: </dt><dd className="inline">{ref.strength}</dd></div>
                 <div><dt className="inline font-medium text-warn">Limitation: </dt><dd className="inline">{ref.limitation}</dd></div>
               </dl>
@@ -97,12 +97,12 @@ function ModelBlock({ model }: { model: ModelInfo }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-ink-100">{model.display_name}</h3>
+        <h3 className="text-sm font-semibold text-ink">{model.display_name}</h3>
         <Tag tone={model.family === 'transformer' ? 'accent' : 'default'}>{model.family}</Tag>
         <span className={`text-xs ${model.available ? 'text-ok' : 'text-bad'}`}>{model.available ? 'trained checkpoint loaded on demand' : 'no trained checkpoint'}</span>
       </div>
-      <p className="mt-1 text-xs text-ink-400">{model.architecture}</p>
-      <p className="mt-1 text-xs text-ink-500">Reference: {model.reference}</p>
+      <p className="mt-1 text-xs text-muted">{model.architecture}</p>
+      <p className="mt-1 text-xs text-subtle">Reference: {model.reference}</p>
       <div className="mt-2">
         <KeyValue rows={[
           ['Parameters', params(model.parameters)],

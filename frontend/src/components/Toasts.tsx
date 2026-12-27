@@ -48,11 +48,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role={toast.kind === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border bg-ink-800 px-4 py-3 text-sm shadow-xl shadow-black/40 ${TONES[toast.kind]}`}
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border bg-paper px-4 py-3 text-sm shadow-lg shadow-ink/10 ${TONES[toast.kind]}`}
             >
               <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <p className="min-w-0 flex-1 break-words text-ink-100">{toast.message}</p>
-              <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(toast.id)} className="text-ink-400 hover:text-ink-100">
+              <p className="min-w-0 flex-1 break-words text-ink">{toast.message}</p>
+              <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(toast.id)} className="text-muted hover:text-ink">
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </div>

@@ -53,8 +53,8 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <label htmlFor={inputId} className="text-xs font-medium uppercase tracking-wider text-ink-400">
-          {label} {optional && <span className="normal-case text-ink-500">(optional)</span>}
+        <label htmlFor={inputId} className="eyebrow">
+          {label} {optional && <span className="normal-case text-subtle">(optional)</span>}
         </label>
         {file && (
           <button
@@ -64,7 +64,7 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
               setError(null)
               if (inputRef.current) inputRef.current.value = ''
             }}
-            className="flex items-center gap-1 text-xs text-ink-400 hover:text-bad"
+            className="flex items-center gap-1 text-xs text-muted hover:text-bad"
             aria-label={`Remove ${label}`}
           >
             <X className="h-3.5 w-3.5" aria-hidden /> Remove
@@ -83,8 +83,8 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
           accept_(e.dataTransfer.files[0])
         }}
         className={cx(
-          'relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition-colors',
-          dragging ? 'border-accent-400 bg-accent-500/10' : error ? 'border-bad/60 bg-bad/5' : 'border-ink-600 bg-ink-900/60 hover:border-ink-500',
+          'relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center transition-colors',
+          dragging ? 'border-forest bg-sage' : error ? 'border-bad/60 bg-bad/5' : 'border-control bg-paper hover:border-forest',
         )}
         onClick={() => inputRef.current?.click()}
       >
@@ -100,19 +100,19 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
           <img src={preview} alt={`${label} preview`} className="h-full w-full object-cover" />
         ) : file ? (
           <div className="px-4">
-            <ImagePlus className="mx-auto h-7 w-7 text-accent-400" aria-hidden />
-            <p className="mt-2 text-sm font-medium text-ink-100">GeoTIFF selected</p>
-            <p className="text-xs text-ink-400">Preview is generated after upload.</p>
+            <ImagePlus className="mx-auto h-7 w-7 text-forest" aria-hidden />
+            <p className="mt-2 text-sm font-medium text-ink">GeoTIFF selected</p>
+            <p className="text-xs text-muted">Preview is generated after upload.</p>
           </div>
         ) : (
           <div className="px-4">
-            <ImagePlus className="mx-auto h-7 w-7 text-ink-500" aria-hidden />
-            <p className="mt-2 text-sm text-ink-200">Drop an image or click to browse</p>
-            <p className="mt-0.5 text-xs text-ink-500">{hint ?? `PNG, JPEG or GeoTIFF · up to ${maxMb} MB`}</p>
+            <ImagePlus className="mx-auto h-7 w-7 text-subtle" aria-hidden />
+            <p className="mt-2 text-sm text-soft">Drop an image or click to browse</p>
+            <p className="mt-0.5 text-xs text-subtle">{hint ?? `PNG, JPEG or GeoTIFF · up to ${maxMb} MB`}</p>
           </div>
         )}
         {file && (
-          <div className="absolute inset-x-0 bottom-0 truncate bg-ink-950/85 px-3 py-1.5 text-left text-xs text-ink-200">
+          <div className="absolute inset-x-0 bottom-0 truncate bg-well/80 px-3 py-1.5 text-left text-xs text-ivory">
             {file.name} · {bytes(file.size)}
           </div>
         )}

@@ -10,7 +10,7 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
 }) {
   const [position, setPosition] = useState(50)
   return (
-    <div className="relative select-none overflow-hidden rounded-xl border border-ink-700 bg-ink-950">
+    <div className="relative select-none overflow-hidden rounded-xl border border-rule bg-well">
       <img src={after} alt={afterLabel} className="block w-full" draggable={false} />
       {overlay && (
         <img src={overlay.src} alt="" aria-hidden className="pixelated pointer-events-none absolute inset-0 h-full w-full" style={{ opacity: overlay.opacity }} />
@@ -22,13 +22,13 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
         className="absolute inset-0 h-full w-full"
         style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
       />
-      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.4)]" style={{ left: `${position}%` }}>
-        <div className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-xs font-bold text-ink-900 shadow-lg">
+      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-paper shadow-[0_0_0_1px_rgb(29_35_31/0.4)]" style={{ left: `${position}%` }}>
+        <div className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-paper text-xs font-bold text-ink shadow-md">
           ⇆
         </div>
       </div>
-      <span className="pointer-events-none absolute left-3 top-3 rounded bg-ink-950/80 px-2 py-0.5 text-xs text-ink-100">{beforeLabel}</span>
-      <span className="pointer-events-none absolute right-3 top-3 rounded bg-ink-950/80 px-2 py-0.5 text-xs text-ink-100">{afterLabel}</span>
+      <span className="pointer-events-none absolute left-3 top-3 rounded bg-well/80 px-2 py-0.5 text-xs text-ivory">{beforeLabel}</span>
+      <span className="pointer-events-none absolute right-3 top-3 rounded bg-well/80 px-2 py-0.5 text-xs text-ivory">{afterLabel}</span>
       <input
         type="range"
         min={0}

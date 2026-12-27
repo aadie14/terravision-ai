@@ -204,12 +204,12 @@ export function SatellitePanel() {
               {aoi && <Button variant="ghost" onClick={() => { setAoi(null); setCandidates(null) }}><Eraser className="h-4 w-4" aria-hidden /> Clear</Button>}
             </div>
             {places && places.length > 0 && (
-              <ul className="mb-3 divide-y divide-ink-700 rounded-lg border border-ink-700 text-sm">
+              <ul className="mb-3 divide-y divide-rule rounded-lg border border-rule text-sm">
                 {places.map((p) => (
                   <li key={`${p.lat},${p.lon}`}>
-                    <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-ink-200 hover:bg-ink-800"
+                    <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-soft hover:bg-sage/60"
                       onClick={() => { setFocus({ west: p.bbox[0], south: p.bbox[1], east: p.bbox[2], north: p.bbox[3] }); setPlaces(null) }}>
-                      <Crosshair className="h-3.5 w-3.5 shrink-0 text-accent-400" aria-hidden /> <span className="truncate">{p.name}</span>
+                      <Crosshair className="h-3.5 w-3.5 shrink-0 text-forest" aria-hidden /> <span className="truncate">{p.name}</span>
                     </button>
                   </li>
                 ))}
@@ -221,7 +221,7 @@ export function SatellitePanel() {
                 { key: `t2-${shown.id}`, url: artifactUrl(shown.id, 'map_t2'), bounds: shown.bounds, opacity: 1 },
                 { key: `mask-${shown.id}`, url: artifactUrl(shown.id, 'map_overlay'), bounds: shown.bounds, opacity: 0.7 },
               ] : []} />
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-400">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span>
                 {aoi && size
                   ? `AOI ${size.width.toFixed(2)} × ${size.height.toFixed(2)} km · W ${aoi.west.toFixed(4)} S ${aoi.south.toFixed(4)} E ${aoi.east.toFixed(4)} N ${aoi.north.toFixed(4)}`
@@ -229,19 +229,19 @@ export function SatellitePanel() {
               </span>
               {sizeProblem && <span className="text-bad" role="alert">{sizeProblem}</span>}
             </div>
-            <p className="mt-1 text-[11px] text-ink-500">Basemap tiles are for navigation only; analysis always uses retrieved, georeferenced scenes.</p>
+            <p className="mt-1 text-[11px] text-subtle">Basemap tiles are for navigation only; analysis always uses retrieved, georeferenced scenes.</p>
           </Card>
 
           <Disclosure title="Show earlier results on this map">
             {georeferenced.length === 0 ? (
-              <p className="text-sm text-ink-400">No georeferenced analysis yet. Run one from this page or from the Sentinel-2 bundled sample.</p>
+              <p className="text-sm text-muted">No georeferenced analysis yet. Run one from this page or from the Sentinel-2 bundled sample.</p>
             ) : (
               <ul className="space-y-1.5">
                 {georeferenced.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-ink-700 px-3 py-2 text-sm">
+                  <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-rule px-3 py-2 text-sm">
                     <div className="min-w-0">
-                      <div className="truncate text-ink-100">{item.name}</div>
-                      <div className="text-xs text-ink-500">{modelLabel(item.model_key)} · {dateTime(item.created_at)}</div>
+                      <div className="truncate text-ink">{item.name}</div>
+                      <div className="text-xs text-subtle">{modelLabel(item.model_key)} · {dateTime(item.created_at)}</div>
                     </div>
                     <Button variant={shown?.id === item.id ? 'primary' : 'secondary'} onClick={() => void showAnalysis(item)} aria-pressed={shown?.id === item.id}>
                       {shown?.id === item.id ? 'Hide' : 'Show on map'}
@@ -264,7 +264,7 @@ export function SatellitePanel() {
                 </select>
               </Field>
               {activeProvider && activeProvider.requires_credentials && !activeProvider.configured && (
-                <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-ink-200">
+                <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-soft">
                   Catalogue search works without an account, but image retrieval from this provider needs OAuth credentials
                   (TV_CDSE_CLIENT_ID / TV_CDSE_CLIENT_SECRET). Use Earth Search to run an analysis without an account.
                 </p>
@@ -272,7 +272,7 @@ export function SatellitePanel() {
               <DateWindow label="Earlier period (T1)" value={earlier} onChange={setEarlier} />
               <DateWindow label="Later period (T2)" value={later} onChange={setLater} />
               <Field label={`Maximum cloud cover · ${maxCloud}%`} htmlFor="cloud">
-                <input id="cloud" type="range" min={0} max={100} step={5} value={maxCloud} onChange={(e) => setMaxCloud(Number(e.target.value))} className="w-full accent-accent-400" />
+                <input id="cloud" type="range" min={0} max={100} step={5} value={maxCloud} onChange={(e) => setMaxCloud(Number(e.target.value))} className="w-full accent-forest" />
               </Field>
               <Button variant="secondary" className="w-full" disabled={!aoi || Boolean(sizeProblem)} loading={searching} onClick={search}>
                 <Search className="h-4 w-4" aria-hidden /> Find candidate scenes
@@ -285,12 +285,12 @@ export function SatellitePanel() {
           {candidates && (
             <Card title="Candidate scenes" subtitle="3 · Pick one scene per period · cloud cover is for the whole scene">
               <SceneList title="T1 · earlier" scenes={candidates.t1} selected={pick.t1} onSelect={(id) => setPick((p) => ({ ...p, t1: id }))} />
-              <div className="my-4 border-t border-ink-700/60" />
+              <div className="my-4 border-t border-rule" />
               <SceneList title="T2 · later" scenes={candidates.t2} selected={pick.t2} onSelect={(id) => setPick((p) => ({ ...p, t2: id }))} />
               <Button className="mt-4 w-full py-2.5" loading={checking} disabled={!pick.t1 || !pick.t2 || Boolean(activeProvider?.requires_credentials && !activeProvider.configured)} onClick={checkPair}>
                 Preview and check images
               </Button>
-              <p className="mt-2 text-xs text-ink-500">
+              <p className="mt-2 text-xs text-subtle">
                 Runs {model ? modelLabel(model) : 'no available model'}
                 {s2Models.length ? ', fine-tuned on OSCD Sentinel-2 urban change (10 m).' : '. No Sentinel-2 model is available, so the LEVIR-CD model is used and the result is flagged as out-of-distribution.'}
               </p>
@@ -305,21 +305,21 @@ export function SatellitePanel() {
           <div className="grid gap-4 md:grid-cols-2">
             {([['Before', preview.t1], ['After', preview.t2]] as const).map(([label, item]) => (
               <figure key={label}>
-                <img src={item.preview} alt={`${label} scene`} className="pixelated w-full rounded-2xl border border-ink-700" />
-                <figcaption className="mt-2 text-sm text-ink-200">
+                <img src={item.preview} alt={`${label} scene`} className="pixelated w-full rounded-2xl border border-rule" />
+                <figcaption className="mt-2 text-sm text-soft">
                   {label} · {String(item.acquired).slice(0, 10)} · cloud {item.cloud_cover != null ? `${item.cloud_cover.toFixed(1)}%` : 'n/a'}
-                  <span className="block truncate font-mono text-[11px] text-ink-500">{item.scene_id}</span>
+                  <span className="block truncate font-mono text-[11px] text-subtle">{item.scene_id}</span>
                 </figcaption>
               </figure>
             ))}
           </div>
           {preview.location && (
-            <p className="mt-3 text-sm text-ink-200">
+            <p className="mt-3 text-sm text-soft">
               Covers {preview.location.districts.map((d) => `${d.name} (${d.percent.toFixed(0)}%)`).join(', ')} · {preview.location.states.map((v) => v.name).join(', ')}
             </p>
           )}
           {preview.warnings.length > 0 && <div className="mt-3"><WarningList warnings={preview.warnings} /></div>}
-          <p className="mt-3 text-xs text-ink-500">Source: Sentinel-2 Level-2A, found through {activeProvider?.name ?? provider}. It is global imagery, not an Indian training dataset.</p>
+          <p className="mt-3 text-xs text-subtle">Source: Sentinel-2 Level-2A, found through {activeProvider?.name ?? provider}. It is global imagery, not an Indian training dataset.</p>
           <Button variant="primary" className="mt-4 w-full py-3" loading={running} disabled={!model} onClick={run}>
             <Play className="h-4 w-4" aria-hidden /> Run change detection
           </Button>
@@ -334,7 +334,7 @@ function DateWindow({ label, value, onChange }: { label: string; value: Window_;
   const id = label.replace(/\W+/g, '-').toLowerCase()
   return (
     <fieldset>
-      <legend className="mb-1.5 text-xs font-medium uppercase tracking-wider text-ink-400">{label}</legend>
+      <legend className="mb-1.5 eyebrow">{label}</legend>
       <div className="grid grid-cols-2 gap-2">
         <input type="date" aria-label={`${label} from`} id={`${id}-from`} value={value.start} max={value.end} min="2015-06-23"
           onChange={(e) => onChange({ ...value, start: e.target.value })} className={inputClass} />
@@ -348,9 +348,9 @@ function DateWindow({ label, value, onChange }: { label: string; value: Window_;
 function SceneList({ title, scenes, selected, onSelect }: { title: string; scenes: Scene[]; selected: string | null; onSelect: (id: string) => void }) {
   return (
     <div>
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">{title}</h3>
+      <h3 className="mb-2 eyebrow">{title}</h3>
       {scenes.length === 0 ? (
-        <p className="text-sm text-ink-400">No scene matches this period and cloud limit. Widen the dates or raise the cloud threshold.</p>
+        <p className="text-sm text-muted">No scene matches this period and cloud limit. Widen the dates or raise the cloud threshold.</p>
       ) : (
         <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1" role="radiogroup" aria-label={title}>
           {scenes.map((scene) => {
@@ -359,13 +359,13 @@ function SceneList({ title, scenes, selected, onSelect }: { title: string; scene
               <li key={scene.id}>
                 <button type="button" role="radio" aria-checked={selected === scene.id} disabled={partial} onClick={() => onSelect(scene.id)}
                   className={cx('flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                    selected === scene.id ? 'border-accent-400 bg-accent-500/10' : 'border-ink-700 hover:border-ink-500')}>
+                    selected === scene.id ? 'border-forest bg-sage' : 'border-rule hover:border-forest')}>
                   {scene.thumbnail_url ? (
                     <img src={scene.thumbnail_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-11 w-11 shrink-0 rounded object-cover" />
-                  ) : <div className="h-11 w-11 shrink-0 rounded bg-ink-700" aria-hidden />}
+                  ) : <div className="h-11 w-11 shrink-0 rounded bg-sage" aria-hidden />}
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-ink-100">{scene.acquired.slice(0, 10)} <span className="text-xs font-normal text-ink-400">{scene.acquired.slice(11, 16)} UTC</span></div>
-                    <div className="truncate font-mono text-[11px] text-ink-500">{scene.id}</div>
+                    <div className="text-sm font-medium text-ink">{scene.acquired.slice(0, 10)} <span className="text-xs font-normal text-muted">{scene.acquired.slice(11, 16)} UTC</span></div>
+                    <div className="truncate font-mono text-[11px] text-subtle">{scene.id}</div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <Tag><Cloud className="mr-1 inline h-3 w-3" aria-hidden />{scene.cloud_cover != null ? `${scene.cloud_cover.toFixed(1)}%` : 'n/a'}</Tag>
                       <Tag>{scene.platform ?? 'sentinel-2'}</Tag>

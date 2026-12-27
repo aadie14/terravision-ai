@@ -13,8 +13,8 @@ export function PairCheck({ t1, t2 }: { t1: File; t2: File }) {
     <Card title="Image check" subtitle="Compatible pair">
       {data.previews && (
         <div className="mb-4 grid grid-cols-2 gap-3">
-          <img src={data.previews.t1} alt="Before preview" className="w-full rounded-xl border border-ink-700" />
-          <img src={data.previews.t2} alt="After preview" className="w-full rounded-xl border border-ink-700" />
+          <img src={data.previews.t1} alt="Before preview" className="w-full rounded-xl border border-rule" />
+          <img src={data.previews.t2} alt="After preview" className="w-full rounded-xl border border-rule" />
         </div>
       )}
       <KeyValue rows={[

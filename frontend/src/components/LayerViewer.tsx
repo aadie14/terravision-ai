@@ -40,21 +40,21 @@ export function LayerViewer({ before, after, layers }: { before: string; after: 
     return () => box.removeEventListener('wheel', wheel)
   })
 
-  const button = 'rounded-md border border-ink-600 p-1.5 text-ink-200 hover:border-accent-500'
+  const button = 'rounded-md border border-rule-strong p-1.5 text-soft hover:border-forest'
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-200">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-soft">
         <label className="flex items-center gap-1.5">
           Base image
           <select aria-label="Base image" value={base} onChange={(e) => setBase(e.target.value as 'before' | 'after')}
-            className="rounded-md border border-ink-600 bg-ink-900 px-2 py-1">
+            className="rounded-md border border-control bg-paper px-2 py-1">
             <option value="before">Before</option>
             <option value="after">After</option>
           </select>
         </label>
         {layers.map((l) => (
           <label key={l.key} className="flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" className="accent-accent-400" checked={Boolean(on[l.key])}
+            <input type="checkbox" className="accent-forest" checked={Boolean(on[l.key])}
               onChange={(e) => setOn((s) => ({ ...s, [l.key]: e.target.checked }))} />
             {l.label}
           </label>
@@ -66,7 +66,7 @@ export function LayerViewer({ before, after, layers }: { before: string; after: 
           <button type="button" className={button} aria-label="Reset view" onClick={() => setView({ zoom: 1, x: 0, y: 0 })}><RotateCcw className="h-3.5 w-3.5" /></button>
         </span>
       </div>
-      <div ref={frame} className={cx('relative overflow-hidden rounded-xl border border-ink-700 bg-ink-950', view.zoom > 1 && 'cursor-grab')}
+      <div ref={frame} className={cx('relative overflow-hidden rounded-xl border border-rule bg-well', view.zoom > 1 && 'cursor-grab')}
         onPointerDown={(e) => { drag.current = { x: e.clientX - view.x, y: e.clientY - view.y }; e.currentTarget.setPointerCapture(e.pointerId) }}
         onPointerMove={(e) => { if (drag.current) setView(clamp(view.zoom, e.clientX - drag.current.x, e.clientY - drag.current.y)) }}
         onPointerUp={() => { drag.current = null }}>
@@ -78,7 +78,7 @@ export function LayerViewer({ before, after, layers }: { before: string; after: 
           ))}
         </div>
       </div>
-      <p className="mt-1.5 text-xs text-ink-500">Layers share one pixel grid. Scroll to zoom, drag to pan.</p>
+      <p className="mt-1.5 text-xs text-subtle">Layers share one pixel grid. Scroll to zoom, drag to pan.</p>
     </div>
   )
 }

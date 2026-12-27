@@ -39,7 +39,7 @@ function RectangleDrawer({ active, onDrawn }: { active: boolean; onDrawn: (bbox:
     mousedown(e) {
       if (!active) return
       start.current = e.latlng
-      rubber.current = L.rectangle(L.latLngBounds(e.latlng, e.latlng), { color: '#7b93ff', weight: 2, dashArray: '6 4' }).addTo(map)
+      rubber.current = L.rectangle(L.latLngBounds(e.latlng, e.latlng), { color: '#344b3d', weight: 2, dashArray: '6 4' }).addTo(map)
     },
     mousemove(e) {
       if (!active || !start.current || !rubber.current) return
@@ -100,13 +100,13 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
       ))}
       {boundary && boundary.features.length > 0 && (
         <GeoJsonLayer key={`b-${boundary.features.length}-${JSON.stringify(boundary.features[0]?.properties)}`} data={boundary}
-          interactive={false} style={{ color: '#f59e0b', weight: 1.2, fillOpacity: 0 }} />
+          interactive={false} style={{ color: '#3a5f78', weight: 1.4, fillOpacity: 0 }} />
       )}
       {polygons && polygons.features.length > 0 && (
         <GeoJsonLayer key={`p-${polygons.features.length}`} data={polygons} interactive={false}
           style={{ color: '#f43f5e', weight: 1.5, fillOpacity: 0.1 }} />
       )}
-      {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: '#7b93ff', weight: 2, fillOpacity: 0.06 }} />}
+      {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: '#344b3d', weight: 2, fillOpacity: 0.08 }} />}
       {onDrawn && <RectangleDrawer active={drawing} onDrawn={onDrawn} />}
       <FlyTo target={focus ?? null} />
     </MapContainer>

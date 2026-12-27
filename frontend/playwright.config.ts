@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.TV_FRONTEND_URL ?? 'http://localhost:5173',
     viewport: { width: 1440, height: 900 },
-    colorScheme: 'dark',
+    colorScheme: 'light',
+    channel: process.env.TV_BROWSER_CHANNEL,
   },
 })

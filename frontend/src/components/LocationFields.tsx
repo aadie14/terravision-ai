@@ -5,7 +5,7 @@ import { Card } from './ui'
 export interface LocationValue { state: string; district: string; place: string; pixelSize: string }
 export const NO_LOCATION: LocationValue = { state: '', district: '', place: '', pixelSize: '' }
 
-const input = 'w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-ink-100'
+const input = 'w-full rounded-lg border border-control bg-paper px-3 py-2 text-sm text-ink'
 
 export function LocationFields({ value, onChange }: { value: LocationValue; onChange: (v: LocationValue) => void }) {
   const regions = useAsync(() => api.regions(), [])
@@ -30,7 +30,7 @@ export function LocationFields({ value, onChange }: { value: LocationValue; onCh
           placeholder="Pixel size in m (PNG/JPEG only)" value={value.pixelSize}
           onChange={(e) => onChange({ ...value, pixelSize: e.target.value })} />
       </div>
-      <p className="mt-3 text-xs text-ink-400">
+      <p className="mt-3 text-xs text-muted">
         GeoTIFFs are checked against the selected state and measured from their own coordinates. For PNG or JPEG the
         location is recorded as you declare it, and area is estimated only if you give the pixel size.
       </p>

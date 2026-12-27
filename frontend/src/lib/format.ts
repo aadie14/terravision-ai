@@ -57,11 +57,15 @@ export function modelLabel(key: string): string {
   return MODEL_LABELS[key] ?? key
 }
 
+/** One colour per model family: the two datasets are charted separately. Amber is reserved for detected change.
+ *  Pair checked for colour-vision deficiency and for 3:1 contrast on the paper surface. */
+export const FAMILY_COLORS = { transformer: '#23784c', cnn: '#5b8fc7' } as const
+
 export const MODEL_COLORS: Record<string, string> = {
-  swin_siamese: '#2dd4bf',
-  fc_siam_diff: '#f59e0b',
-  swin_siamese_s2: '#38bdf8',
-  fc_siam_diff_s2: '#f472b6',
+  swin_siamese: FAMILY_COLORS.transformer,
+  fc_siam_diff: FAMILY_COLORS.cnn,
+  swin_siamese_s2: FAMILY_COLORS.transformer,
+  fc_siam_diff_s2: FAMILY_COLORS.cnn,
 }
 
 export const DOMAIN_SHORT: Record<string, string> = { vhr: 'LEVIR-CD · 0.5 m', sentinel2: 'Sentinel-2 · 10 m' }

@@ -100,13 +100,13 @@ export function NewAnalysisPage() {
           ['sample', 'Bundled samples', 'Ready-made pairs, some with ground truth', Images],
         ] as const).map(([key, label, hint, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={mode === key} aria-label={label} onClick={() => setMode(key)}
-            className={cx('surface flex items-center gap-4 p-4 text-left transition-colors', mode === key ? '!border-accent-400 ring-1 ring-accent-400/50' : 'hover:!border-accent-500/50')}>
-            <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl', mode === key ? 'bg-accent-500 text-white' : 'bg-ink-800 text-ink-300')}>
+            className={cx('surface flex items-center gap-4 p-4 text-left transition-colors', mode === key ? '!border-forest ring-1 ring-forest' : 'hover:!border-forest')}>
+            <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl', mode === key ? 'bg-forest text-ivory' : 'bg-sage text-soft')}>
               <Icon className="h-5 w-5" aria-hidden />
             </span>
             <span>
-              <span className="block text-sm font-semibold text-ink-100">{label}</span>
-              <span className="block text-xs text-ink-400">{hint}</span>
+              <span className="block text-sm font-semibold text-ink">{label}</span>
+              <span className="block text-xs text-muted">{hint}</span>
             </span>
           </button>
         ))}
@@ -123,7 +123,7 @@ export function NewAnalysisPage() {
                 <FileDrop label="Ground-truth mask" optional hint="Binary change mask, same size as the images" file={gt} onChange={setGt}
                   accept={config.upload.allowed_extensions} maxMb={config.upload.max_file_mb} />
               </div>
-              <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-ink-400">
+              <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-muted">
                 <li>Plain images must already be co-registered and have identical dimensions — mismatched pairs are rejected.</li>
                 <li>GeoTIFFs keep their CRS; a T2 raster on a different grid is reprojected onto T1 when the footprints overlap ≥ 90%.</li>
                 <li>Accuracy metrics (F1, IoU…) are only computed when you provide a ground-truth mask.</li>
@@ -133,7 +133,7 @@ export function NewAnalysisPage() {
             <Card title="Bundled samples" subtitle="Demonstration pairs shipped with the project — provenance and licence shown for each">
               {samples.samples.length === 0 ? (
                 <EmptyState icon={<Images className="h-8 w-8" />} title="No samples installed">
-                  Run <code className="font-mono text-ink-200">python scripts/build_samples.py</code> to create them.
+                  Run <code className="font-mono text-soft">python scripts/build_samples.py</code> to create them.
                 </EmptyState>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
@@ -157,14 +157,14 @@ export function NewAnalysisPage() {
               <Card title="Acquisition dates and noise filter" subtitle="Optional. Dates are printed in the report">
                 <div className="grid gap-3 md:grid-cols-3">
                   {([['t1', 'Before image date'], ['t2', 'After image date']] as const).map(([key, label]) => (
-                    <label key={key} className="text-xs text-ink-400">{label}
+                    <label key={key} className="text-xs text-muted">{label}
                       <input type="date" value={dates[key]} onChange={(e) => setDates((d) => ({ ...d, [key]: e.target.value }))}
-                        className="mt-1 w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-ink-100" />
+                        className="mt-1 w-full rounded-lg border border-control bg-paper px-3 py-2 text-sm text-ink" />
                     </label>
                   ))}
-                  <label className="text-xs text-ink-400">Ignore regions smaller than (pixels)
+                  <label className="text-xs text-muted">Ignore regions smaller than (pixels)
                     <input type="number" min="0" step="1" placeholder="0 (keep all)" value={minRegion} onChange={(e) => setMinRegion(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-ink-100" />
+                      className="mt-1 w-full rounded-lg border border-control bg-paper px-3 py-2 text-sm text-ink" />
                   </label>
                 </div>
               </Card>
@@ -180,11 +180,11 @@ export function NewAnalysisPage() {
             {anyModel ? (
               <>
                 {mode === 'upload' && (
-                  <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-lg border border-ink-600 bg-ink-900/60 p-3 text-sm text-ink-200">
-                    <input type="checkbox" checked={autoModel} onChange={(e) => setAutoModel(e.target.checked)} className="mt-0.5 accent-accent-400" />
+                  <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-lg border border-rule-strong bg-paper p-3 text-sm text-soft">
+                    <input type="checkbox" checked={autoModel} onChange={(e) => setAutoModel(e.target.checked)} className="mt-0.5 accent-forest" />
                     <span>
                       Choose the model automatically from the imagery
-                      <span className="mt-0.5 block text-xs text-ink-400">
+                      <span className="mt-0.5 block text-xs text-muted">
                         GeoTIFFs with 10 m pixels use a Sentinel-2 model; other images use a LEVIR-CD model. The model&apos;s
                         validation-selected threshold is used.
                       </span>
@@ -194,7 +194,7 @@ export function NewAnalysisPage() {
                 <div className={auto ? 'pointer-events-none opacity-40' : undefined} aria-disabled={auto}>
                   <ModelSelect models={models.models} value={model} onChange={setModel} />
                 </div>
-                <p className="mt-3 text-xs text-ink-500">
+                <p className="mt-3 text-xs text-subtle">
                   LEVIR-CD models expect 0.5 m aerial imagery; Sentinel-2 models expect 10 m Sentinel-2 true colour.
                   A mismatch is flagged on the result page.
                 </p>
@@ -204,18 +204,18 @@ export function NewAnalysisPage() {
             )}
           </Card>
           <Card title="Decision threshold">
-            {auto && <p className="mb-3 text-xs text-ink-400">Automatic mode uses the chosen model&apos;s own threshold; adjust it afterwards on the results page.</p>}
+            {auto && <p className="mb-3 text-xs text-muted">Automatic mode uses the chosen model&apos;s own threshold; adjust it afterwards on the results page.</p>}
             <Field label={`Change probability ≥ ${threshold.toFixed(2)}`} htmlFor="threshold"
               hint="Pixels above this probability are marked as change. Defaults to the value selected on the model's validation split; it can be adjusted again on the results page.">
               <input id="threshold" type="range" min={0.05} max={0.95} step={0.05} value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-accent-400" />
+                onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-forest" />
             </Field>
           </Card>
           <Button variant="primary" className="w-full py-3" disabled={!ready} loading={submitting} onClick={submit}>
             <Play className="h-4 w-4" aria-hidden /> Run change detection
           </Button>
           {!ready && (
-            <p className="text-center text-xs text-ink-500">
+            <p className="text-center text-xs text-subtle">
               {mode === 'upload' ? 'Select a T1 and a T2 image to continue.' : 'Select a sample to continue.'}
             </p>
           )}
@@ -230,20 +230,20 @@ function SampleCard({ sample, selected, onSelect }: { sample: Sample; selected: 
   return (
     <button type="button" onClick={onSelect} aria-pressed={selected}
       className={cx('rounded-xl border p-3 text-left transition-colors',
-        selected ? 'border-accent-400 bg-accent-500/10' : 'border-ink-600 bg-ink-900/60 hover:border-ink-500')}>
+        selected ? 'border-forest bg-sage' : 'border-rule-strong bg-paper hover:border-forest')}>
       <div className="grid grid-cols-2 gap-1.5">
         <img src={sampleUrl(sample.id, 't1')} alt={`${sample.name} T1`} loading="lazy" className="aspect-square w-full rounded-md object-cover" />
         <img src={sampleUrl(sample.id, 't2')} alt={`${sample.name} T2`} loading="lazy" className="aspect-square w-full rounded-md object-cover" />
       </div>
-      <div className="mt-2.5 text-sm font-medium text-ink-100">{sample.name}</div>
+      <div className="mt-2.5 text-sm font-medium text-ink">{sample.name}</div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         <Tag>sample data</Tag>
         {sample.has_ground_truth && <Tag tone="accent"><Target className="mr-1 inline h-3 w-3" aria-hidden />ground truth</Tag>}
         {sample.georeferenced && <Tag tone="accent"><MapPin className="mr-1 inline h-3 w-3" aria-hidden />georeferenced</Tag>}
         <Tag>{DOMAIN_SHORT[sample.domain] ?? sample.domain}</Tag>
       </div>
-      <p className="mt-2 line-clamp-3 text-xs text-ink-400">{sample.description}</p>
-      {sample.attribution && <p className="mt-1.5 line-clamp-2 text-[11px] text-ink-500">{sample.attribution}</p>}
+      <p className="mt-2 line-clamp-3 text-xs text-muted">{sample.description}</p>
+      {sample.attribution && <p className="mt-1.5 line-clamp-2 text-[11px] text-subtle">{sample.attribution}</p>}
     </button>
   )
 }

@@ -73,7 +73,7 @@ export function ResultsPage() {
       <>
         <PageHeader title="Analysis" />
         <ErrorBanner error={error} title={error.status === 404 ? 'Analysis not found' : 'Could not load the analysis'} />
-        <div className="mt-4"><Link to="/history" className="text-sm text-accent-300 hover:underline">Back to history</Link></div>
+        <div className="mt-4"><Link to="/history" className="text-sm text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">Back to history</Link></div>
       </>
     )
   }
@@ -94,14 +94,14 @@ export function ResultsPage() {
         <PageHeader title={detail.name || 'Analysis'} description={<StatusBadge status={detail.status} />} />
         <Card>
           <div className="py-8 text-center">
-            <p className="text-sm font-medium text-ink-100">
+            <p className="text-sm font-medium text-ink">
               {detail.status === 'queued' ? 'Waiting for the inference worker…' : `Running ${modelLabel(detail.model_key)} inference…`}
             </p>
-            <p className="mt-1 text-xs text-ink-400">
+            <p className="mt-1 text-xs text-muted">
               {detail.width}×{detail.height}px · sliding-window tiles · this page updates automatically
             </p>
-            <div className="mx-auto mt-5 h-1.5 w-72 max-w-full overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-label="Analysis in progress">
-              <div className="progress-indeterminate h-full w-1/3 rounded-full bg-accent-400" />
+            <div className="mx-auto mt-5 h-1.5 w-72 max-w-full overflow-hidden rounded-full bg-sage" role="progressbar" aria-label="Analysis in progress">
+              <div className="progress-indeterminate h-full w-1/3 rounded-full bg-forest" />
             </div>
           </div>
         </Card>
@@ -186,7 +186,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             <span className="font-mono text-xs">{id.slice(0, 8)}</span>
             <span>{dateTime(analysis.created_at)}</span>
             <span>{results.image.width}×{results.image.height}px</span>
-            {results.georeferenced && <span className="flex items-center gap-1 text-accent-300"><MapPin className="h-3.5 w-3.5" aria-hidden />georeferenced</span>}
+            {results.georeferenced && <span className="flex items-center gap-1 text-forest"><MapPin className="h-3.5 w-3.5" aria-hidden />georeferenced</span>}
           </span>
         }
         actions={<RerunMenu analysisId={id} currentModel={results.model.key} models={models.data?.models ?? []}
@@ -212,7 +212,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           <StatCard label="IoU" tone="ok" value={pct(results.metrics.iou)} hint="intersection over union" />
         </div>
       )}
-      <p className="mt-2 text-xs text-ink-500">
+      <p className="mt-2 text-xs text-subtle">
         {results.inference.tiles} tiles · {seconds(results.inference.seconds)} on {results.inference.device.toUpperCase()}
         {results.metrics ? '' : ' · No ground-truth mask, so precision, recall, F1 and IoU are unavailable.'}
       </p>
@@ -220,13 +220,13 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
       <div className="mt-5 space-y-5">
         <Card
           title="Visual comparison"
-          action={updating ? <span className="flex items-center gap-1.5 text-xs text-ink-400"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />updating</span> : undefined}
+          action={updating ? <span className="flex items-center gap-1.5 text-xs text-muted"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />updating</span> : undefined}
         >
           <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Result view">
             {views.map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
                 className={cx('rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                  view === key ? 'bg-accent-500/15 text-accent-300' : 'text-ink-300 hover:bg-ink-700/70')}>
+                  view === key ? 'bg-sage text-forest' : 'text-soft hover:bg-sage/60')}>
                 {label}
               </button>
             ))}
@@ -255,7 +255,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           {view === 'confidence' && (
             <>
               <Figure src={url('confidence')} caption="Change probability (model confidence)" />
-              <div className="mt-2 flex items-center gap-2 text-xs text-ink-400">
+              <div className="mt-2 flex items-center gap-2 text-xs text-muted">
                 <span>0.0</span>
                 <div className="h-2 flex-1 rounded-full" style={{ background: 'linear-gradient(90deg,#000004,#420a68,#932667,#dd513a,#fca50a,#fcffa4)' }} />
                 <span>1.0</span>
@@ -265,7 +265,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           {view === 'uncertainty' && (
             <>
               <Figure src={url('uncertainty')} caption="Uncertainty: entropy of the change probability (bright = probability near 0.5)" />
-              <p className="mt-2 text-xs text-ink-500">Derived from the model&apos;s own probabilities, which are not calibrated.</p>
+              <p className="mt-2 text-xs text-subtle">Derived from the model&apos;s own probabilities, which are not calibrated.</p>
             </>
           )}
           {view === 'truth' && has('ground_truth') && (
@@ -273,7 +273,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
               <Figure src={url('ground_truth')} caption="Ground-truth mask" pixelated />
               <div>
                 <Figure src={url('error_map')} caption="Prediction vs ground truth" pixelated />
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-300">
+                <div className="mt-2 flex flex-wrap gap-3 text-xs text-soft">
                   <Legend color="#2ecc71" label="true positive" />
                   <Legend color="#ff3b5c" label="false positive" />
                   <Legend color="#3498db" label="false negative" />
@@ -292,17 +292,17 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
                   ...(showOverlay ? [{ key: `mask-${version}`, url: url('map_overlay'), bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
                 ]}
               />
-              <p className="mt-2 text-xs text-ink-500">
+              <p className="mt-2 text-xs text-subtle">
                 Imagery and mask are reprojected from {results.geospatial.crs} to Web Mercator for display. The basemap is for orientation only.
               </p>
             </>
           )}
 
-          <label className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink-700/60 pt-4 text-xs text-ink-300">
+          <label className="mt-4 flex flex-wrap items-center gap-2 border-t border-rule pt-4 text-xs text-soft">
             Ignore changed regions smaller than
             <select aria-label="Minimum region size" value={results.min_region_pixels ?? 0}
               onChange={(e) => applyThreshold(threshold, Number(e.target.value))}
-              className="rounded-md border border-ink-600 bg-ink-900 px-2 py-1">
+              className="rounded-md border border-control bg-paper px-2 py-1">
               {[...new Set([0, 5, 10, 25, 50, 100, results.min_region_pixels ?? 0])].sort((x, y) => x - y).map((v) => (
                 <option key={v} value={v}>{v === 0 ? 'nothing (keep all)' : `${v} pixels`}</option>
               ))}
@@ -311,12 +311,12 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <Field label={`Threshold · ${threshold.toFixed(2)}`} htmlFor="res-threshold" hint="Re-thresholds the stored probability map; no new inference is run.">
               <input id="res-threshold" type="range" min={0.05} max={0.95} step={0.01} value={threshold}
-                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-accent-400" />
+                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-forest" />
             </Field>
             <Field label={`Overlay opacity · ${Math.round(opacity * 100)}%`} htmlFor="res-opacity"
-              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-accent-400" /> show change overlay</label>}>
+              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-forest" /> show change overlay</label>}>
               <input id="res-opacity" type="range" min={0} max={1} step={0.05} value={opacity}
-                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-accent-400" />
+                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-forest" />
             </Field>
           </div>
         </Card>
@@ -324,10 +324,10 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           <Card title="Report">
             <a href={`/api/analyses/${id}/report`} download
-              className="flex items-center justify-center gap-2 rounded-lg bg-accent-500 px-3 py-2.5 text-sm font-semibold text-white hover:bg-accent-400">
+              className="flex items-center justify-center gap-2 rounded-lg bg-forest px-3 py-2.5 text-sm font-semibold text-ivory hover:bg-forest-deep">
               <FileText className="h-4 w-4" aria-hidden /> Download PDF report
             </a>
-            <p className="mt-2 text-xs text-ink-500">Imagery, change overlay and mask, statistics, model, uncertainty and limitations.</p>
+            <p className="mt-2 text-xs text-subtle">Imagery, change overlay and mask, statistics, model, uncertainty and limitations.</p>
           </Card>
 
           <LocationCard analysis={analysis} results={results} />
@@ -348,7 +348,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
 
           {results.metrics ? <MetricsCard metrics={results.metrics} /> : (
             <Card title="Accuracy metrics">
-              <p className="text-sm text-ink-400">
+              <p className="text-sm text-muted">
                 No ground-truth mask was provided, so precision, recall, F1 and IoU cannot be computed. The figures above are
                 descriptive statistics of the prediction only.
               </p>
@@ -365,19 +365,19 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
                 ['Changed area', `${(results.geospatial.changed_area_m2 / 1e4).toFixed(2)} ha · ${(results.geospatial.changed_area_m2 / 1e6).toFixed(4)} km²`],
                 ['Regions', `${num(results.geospatial.region_count)}${results.geospatial.regions_truncated ? ' (truncated)' : ''}`],
               ]} />
-              <p className="mt-3 text-xs text-ink-500">Area: {results.geospatial.area_method}.</p>
+              <p className="mt-3 text-xs text-subtle">Area: {results.geospatial.area_method}.</p>
             </Disclosure>
           )}
           {!results.geospatial && (
             <Card title="Geospatial">
-              <p className="text-sm text-ink-400">
+              <p className="text-sm text-muted">
                 The input images carry no spatial reference, so no map position, GeoTIFF export or real-world area is reported.
               </p>
             </Card>
           )}
 
           <Disclosure title="Limitations">
-            <ul className="list-disc space-y-1.5 pl-4 text-xs text-ink-300">
+            <ul className="list-disc space-y-1.5 pl-4 text-xs text-soft">
               <li>Predicted change only; not verified on the ground and not validated on Indian ground truth.</li>
               <li>Binary change: it does not say what changed.</li>
               <li>Seasons, water levels, shadows, clouds and mis-registration can appear as change. Clouds are not masked.</li>
@@ -396,12 +396,12 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
                 ['regions_geojson', 'Change regions (GeoJSON)'],
               ] as const).filter(([name]) => has(name)).map(([name, label]) => (
                 <a key={name} href={downloadUrl(id, name)} download
-                  className="flex items-center justify-between rounded-lg border border-ink-600 bg-ink-900/60 px-3 py-2 text-sm text-ink-100 hover:border-accent-500">
-                  {label} <Download className="h-4 w-4 text-ink-400" aria-hidden />
+                  className="flex items-center justify-between rounded-lg border border-rule-strong bg-paper px-3 py-2 text-sm text-ink hover:border-forest">
+                  {label} <Download className="h-4 w-4 text-muted" aria-hidden />
                 </a>
               ))}
             </div>
-            {!results.georeferenced && <p className="mt-3 text-xs text-ink-500">GeoTIFF and GeoJSON exports require georeferenced input.</p>}
+            {!results.georeferenced && <p className="mt-3 text-xs text-subtle">GeoTIFF and GeoJSON exports require georeferenced input.</p>}
           </Disclosure>
         </div>
       </div>
@@ -415,9 +415,9 @@ function LocationCard({ analysis, results }: { analysis: AnalysisDetail; results
   if (!found) {
     return (
       <Card title="Location">
-        <p className="text-sm text-ink-300">Not available from the imagery: no georeferencing.</p>
+        <p className="text-sm text-soft">Not available from the imagery: no georeferencing.</p>
         {(declared?.state || declared?.place) && (
-          <p className="mt-2 text-xs text-ink-400">Declared by the user, not verified: {[declared.place, declared.district, declared.state].filter(Boolean).join(', ')}</p>
+          <p className="mt-2 text-xs text-muted">Declared by the user, not verified: {[declared.place, declared.district, declared.state].filter(Boolean).join(', ')}</p>
         )}
       </Card>
     )
@@ -434,7 +434,7 @@ function LocationCard({ analysis, results }: { analysis: AnalysisDetail; results
         ['Latitude', `${b.south.toFixed(5)}° to ${b.north.toFixed(5)}°`],
         ['Longitude', `${b.west.toFixed(5)}° to ${b.east.toFixed(5)}°`],
       ]} />
-      <p className="mt-3 text-xs text-ink-500">Identified from the image georeferencing. Percentages are shares of the image footprint. {found.boundary_data}.</p>
+      <p className="mt-3 text-xs text-subtle">Identified from the image georeferencing. Percentages are shares of the image footprint. {found.boundary_data}.</p>
     </Card>
   )
 }
@@ -451,7 +451,7 @@ function ImageryCard({ analysis, results }: { analysis: AnalysisDetail; results:
   return (
     <Card title="Imagery source">
       <KeyValue rows={rows} />
-      {inputs.attribution && <p className="mt-3 text-xs text-ink-500">{inputs.attribution}</p>}
+      {inputs.attribution && <p className="mt-3 text-xs text-subtle">{inputs.attribution}</p>}
     </Card>
   )
 }
@@ -461,11 +461,11 @@ interface SceneMeta { acquired?: string; cloud_cover?: number | null; provider_n
 function Figure({ src, caption, overlay, pixelated }: { src: string; caption: string; overlay?: { src: string; opacity: number } | null; pixelated?: boolean }) {
   return (
     <figure>
-      <div className="relative overflow-hidden rounded-xl border border-ink-700 bg-ink-950">
+      <div className="relative overflow-hidden rounded-xl border border-rule bg-well">
         <img src={src} alt={caption} className={cx('block w-full', pixelated && 'pixelated')} />
         {overlay && <img src={overlay.src} alt="" aria-hidden className="pixelated pointer-events-none absolute inset-0 h-full w-full" style={{ opacity: overlay.opacity }} />}
       </div>
-      <figcaption className="mt-1.5 text-xs text-ink-400">{caption}</figcaption>
+      <figcaption className="mt-1.5 text-xs text-muted">{caption}</figcaption>
     </figure>
   )
 }
@@ -496,15 +496,15 @@ function MetricsCard({ metrics }: { metrics: Metrics }) {
       )}
       <table className="tabular mt-4 w-full border-separate border-spacing-1 text-center text-xs" aria-label="Confusion matrix">
         <thead>
-          <tr><th /><th className="font-medium text-ink-400">Pred: no change</th><th className="font-medium text-ink-400">Pred: change</th></tr>
+          <tr><th /><th className="font-medium text-muted">Pred: no change</th><th className="font-medium text-muted">Pred: change</th></tr>
         </thead>
         <tbody>
-          <tr><th className="pr-1 text-right font-medium text-ink-400">True: no change</th>
-            <td className="rounded bg-ink-700/70 px-2 py-2">{num(tn)}<div className="text-[10px] text-ink-400">TN</div></td>
-            <td className="rounded bg-bad/15 px-2 py-2">{num(fp)}<div className="text-[10px] text-ink-400">FP</div></td></tr>
-          <tr><th className="pr-1 text-right font-medium text-ink-400">True: change</th>
-            <td className="rounded bg-info/15 px-2 py-2">{num(fn)}<div className="text-[10px] text-ink-400">FN</div></td>
-            <td className="rounded bg-ok/15 px-2 py-2">{num(tp)}<div className="text-[10px] text-ink-400">TP</div></td></tr>
+          <tr><th className="pr-1 text-right font-medium text-muted">True: no change</th>
+            <td className="rounded bg-sage px-2 py-2">{num(tn)}<div className="text-[10px] text-muted">TN</div></td>
+            <td className="rounded bg-bad/15 px-2 py-2">{num(fp)}<div className="text-[10px] text-muted">FP</div></td></tr>
+          <tr><th className="pr-1 text-right font-medium text-muted">True: change</th>
+            <td className="rounded bg-info/15 px-2 py-2">{num(fn)}<div className="text-[10px] text-muted">FN</div></td>
+            <td className="rounded bg-ok/15 px-2 py-2">{num(tp)}<div className="text-[10px] text-muted">TP</div></td></tr>
         </tbody>
       </table>
     </Card>

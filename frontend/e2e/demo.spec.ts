@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 import path from 'node:path'
 
 // Integration: frontend -> API -> real model inference -> results, following the demo script.
-// Every step saves a screenshot to evidence/screenshots as genuine run evidence.
-const shots = path.resolve(import.meta.dirname, '../../evidence/screenshots')
+// Screenshots go to test-results/ (ignored by git). To refresh the committed evidence on purpose, set
+// TV_SHOTS_DIR to ../evidence/screenshots.
+const shots = path.resolve(process.env.TV_SHOTS_DIR ?? path.resolve(import.meta.dirname, '../test-results/screenshots'))
 const shot = (name: string) => path.join(shots, `${name}.png`)
 const samples = path.resolve(import.meta.dirname, '../../samples')
 
@@ -138,11 +139,16 @@ test('07 satellite map: live Sentinel-2 search (online only)', async ({ page, re
   test.skip(!probe.ok(), 'Satellite catalogue unreachable (offline) - optional online capability')
   await page.goto('/map')
   await expect(page.locator('.leaflet-container')).toBeVisible()
+  // zoom to one district first: a box drawn on the all-India view exceeds the 25 km limit
+  await page.getByLabel('State or Union Territory').selectOption('Karnataka')
+  await page.waitForTimeout(1000) // Leaflet ignores a new zoom while one is still animating
+  await page.getByLabel('District', { exact: true }).selectOption('Bengaluru Urban')
+  await page.waitForTimeout(1500)
   await page.getByRole('button', { name: /draw area/i }).click()
   const box = (await page.locator('.leaflet-container').boundingBox())!
   await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.42)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.56, box.y + box.height * 0.56, { steps: 8 })
+  await page.mouse.move(box.x + box.width * 0.53, box.y + box.height * 0.49, { steps: 8 })
   await page.mouse.up()
   await expect(page.getByText(/^AOI /)).toBeVisible()
   await page.getByRole('button', { name: /find candidate scenes/i }).click()

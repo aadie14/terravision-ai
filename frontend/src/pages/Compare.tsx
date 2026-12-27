@@ -47,7 +47,7 @@ export function ComparePage() {
         <div className="space-y-8">
           {Object.entries(bench.datasets).map(([name, ds]) => (
             <section key={name} aria-label={`${name} benchmark`}>
-              <h2 className="mb-3 text-lg font-semibold text-ink-100">{DATASET_TITLES[name] ?? name}</h2>
+              <h2 className="mb-3 font-serif text-2xl font-medium text-ink">{DATASET_TITLES[name] ?? name}</h2>
               <BenchmarkSection dataset={name} evaluation={ds.evaluation} models={ds.models} generated={bench.generated_utc} figures={data.figures} />
             </section>
           ))}
@@ -55,7 +55,7 @@ export function ComparePage() {
         </div>
       ) : (
         <EmptyState icon={<BarChart3 className="h-8 w-8" />} title="No benchmark has been run yet">
-          Train the models, then run <code className="font-mono text-ink-200">python -m ml.evaluate --cross-domain</code> to evaluate them on the
+          Train the models, then run <code className="font-mono text-soft">python -m ml.evaluate --cross-domain</code> to evaluate them on the
           held-out LEVIR-CD and OSCD test data. Results will appear here automatically.
         </EmptyState>
       )}
@@ -64,7 +64,7 @@ export function ComparePage() {
         subtitle="Runs every available model over the labelled sample pairs of its own imagery domain (a quick live demonstration, not the benchmark)"
         action={<Button variant="primary" loading={running} onClick={runSamples}><FlaskConical className="h-4 w-4" aria-hidden /> Run now</Button>}>
         {sampleRun ? <SampleRunTable run={sampleRun} /> : (
-          <p className="text-sm text-ink-400">No in-app evaluation has been run yet. Press “Run now” to evaluate the models live.</p>
+          <p className="text-sm text-muted">No in-app evaluation has been run yet. Press “Run now” to evaluate the models live.</p>
         )}
       </Card>
     </>
@@ -82,8 +82,8 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
       subtitle="Same OSCD test cities, models trained only on 0.5 m LEVIR-CD imagery versus models fine-tuned on OSCD">
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[620px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-ink-400">
-            <tr className="border-b border-ink-700/70">
+          <thead className="eyebrow">
+            <tr className="border-b border-rule">
               <th className="px-3 py-2 font-medium">Model</th><th className="px-3 py-2 font-medium">Trained on</th>
               <th className="px-3 py-2 text-right font-medium">Precision</th><th className="px-3 py-2 text-right font-medium">Recall</th>
               <th className="px-3 py-2 text-right font-medium">F1</th><th className="px-3 py-2 text-right font-medium">IoU</th>
@@ -91,9 +91,9 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
           </thead>
           <tbody>
             {[...rows.map((r) => ({ ...r, trained: 'LEVIR-CD only' })), ...oscd.map((m) => ({ ...m, trained: 'LEVIR-CD → OSCD fine-tune' }))].map((r) => (
-              <tr key={`${r.model}-${r.trained}`} className="border-b border-ink-800 last:border-0">
-                <td className="px-3 py-2.5 font-medium text-ink-100">{r.display_name}</td>
-                <td className="px-3 py-2.5 text-ink-300">{r.trained}</td>
+              <tr key={`${r.model}-${r.trained}`} className="border-b border-rule last:border-0">
+                <td className="px-3 py-2.5 font-medium text-ink">{r.display_name}</td>
+                <td className="px-3 py-2.5 text-soft">{r.trained}</td>
                 <td className="px-3 py-2.5 text-right">{pct(r.precision)}</td>
                 <td className="px-3 py-2.5 text-right">{pct(r.recall)}</td>
                 <td className="px-3 py-2.5 text-right">{pct(r.f1)}</td>
@@ -103,7 +103,7 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-ink-500">
+      <p className="mt-3 text-xs text-subtle">
         This is why a LEVIR-CD model reports almost no change on Sentinel-2 imagery: at 10 m a building is one or two pixels. The Sentinel-2 models
         are the ones the satellite map uses.
       </p>
@@ -125,14 +125,14 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1c2942" vertical={false} />
-              <XAxis dataKey="metric" stroke="#7186a8" fontSize={12} tickLine={false} />
-              <YAxis domain={[0, 100]} stroke="#7186a8" fontSize={12} tickLine={false} unit="%" />
-              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={{ background: '#0e1626', border: '1px solid #2a3a58', borderRadius: 8, fontSize: 12 }}
+              <CartesianGrid stroke="#d8dacf" vertical={false} />
+              <XAxis dataKey="metric" stroke="#525c54" fontSize={12} tickLine={false} />
+              <YAxis domain={[0, 100]} stroke="#525c54" fontSize={12} tickLine={false} unit="%" />
+              <Tooltip cursor={{ fill: 'rgb(229 232 222 / 0.6)' }} contentStyle={{ background: '#fbfaf6', border: '1px solid #b9bfb1', borderRadius: 4, color: '#242a26', fontSize: 12 }}
                 formatter={(value) => `${Number(value).toFixed(2)}%`} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
               {models.map((m) => (
-                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#60a5fa'} radius={[4, 4, 0, 0]} maxBarSize={44} />
+                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44} />
               ))}
             </BarChart>
           </ResponsiveContainer>
@@ -142,8 +142,8 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
       <Card className="mt-4" title="Benchmark table">
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-[760px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-ink-400">
-              <tr className="border-b border-ink-700/70">
+            <thead className="eyebrow">
+              <tr className="border-b border-rule">
                 <th className="px-3 py-2 font-medium">Model</th>
                 {METRICS.map((m) => <th key={m} className="px-3 py-2 text-right font-medium">{LABELS[m]}</th>)}
                 <th className="px-3 py-2 text-right font-medium">Params</th>
@@ -153,25 +153,25 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
             </thead>
             <tbody>
               {models.map((m) => (
-                <tr key={m.model} className="border-b border-ink-800 last:border-0">
+                <tr key={m.model} className="border-b border-rule last:border-0">
                   <td className="px-3 py-3">
-                    <div className="flex items-center gap-2 font-medium text-ink-100">
-                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: MODEL_COLORS[m.model] ?? '#60a5fa' }} /> {m.display_name}
+                    <div className="flex items-center gap-2 font-medium text-ink">
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: MODEL_COLORS[m.model] ?? '#5f6961' }} /> {m.display_name}
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-ink-500">{m.checkpoint}</div>
+                    <div className="mt-0.5 font-mono text-[11px] text-subtle">{m.checkpoint}</div>
                   </td>
                   {METRICS.map((metric) => (
-                    <td key={metric} className={`px-3 py-3 text-right ${best(metric) === m.model ? 'font-semibold text-accent-300' : 'text-ink-200'}`}>{pct(m[metric])}</td>
+                    <td key={metric} className={`px-3 py-3 text-right ${best(metric) === m.model ? 'font-semibold text-forest' : 'text-soft'}`}>{pct(m[metric])}</td>
                   ))}
-                  <td className="px-3 py-3 text-right text-ink-200">{params(m.parameters)}</td>
-                  <td className="px-3 py-3 text-right text-ink-200">{m.latency_ms_median.toFixed(1)} ms</td>
-                  <td className="px-3 py-3 text-right text-ink-200">{m.peak_gpu_mb != null ? `${num(m.peak_gpu_mb)} MB` : 'n/a'}</td>
+                  <td className="px-3 py-3 text-right text-soft">{params(m.parameters)}</td>
+                  <td className="px-3 py-3 text-right text-soft">{m.latency_ms_median.toFixed(1)} ms</td>
+                  <td className="px-3 py-3 text-right text-soft">{m.peak_gpu_mb != null ? `${num(m.peak_gpu_mb)} MB` : 'n/a'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-ink-500">
+        <p className="mt-3 text-xs text-subtle">
           Metrics are for the change class over all test pixels. Latency is the median forward pass for one 256×256 bitemporal tile (batch 1) on{' '}
           {models[0]?.gpu_name ?? models[0]?.device}. Best value per column is highlighted.
         </p>
@@ -183,18 +183,18 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
           return (
             <Card key={m.model} title={`Confusion matrix — ${m.display_name}`} subtitle="Pixels, rows = ground truth">
               <table className="tabular w-full border-separate border-spacing-1 text-center text-sm">
-                <thead><tr><th /><th className="text-xs font-medium text-ink-400">Pred: no change</th><th className="text-xs font-medium text-ink-400">Pred: change</th></tr></thead>
+                <thead><tr><th /><th className="text-xs font-medium text-muted">Pred: no change</th><th className="text-xs font-medium text-muted">Pred: change</th></tr></thead>
                 <tbody>
-                  <tr><th className="pr-2 text-right text-xs font-medium text-ink-400">True: no change</th>
-                    <td className="rounded bg-ink-700/70 px-2 py-3">{num(tn)}</td><td className="rounded bg-bad/15 px-2 py-3">{num(fp)}</td></tr>
-                  <tr><th className="pr-2 text-right text-xs font-medium text-ink-400">True: change</th>
+                  <tr><th className="pr-2 text-right text-xs font-medium text-muted">True: no change</th>
+                    <td className="rounded bg-sage px-2 py-3">{num(tn)}</td><td className="rounded bg-bad/15 px-2 py-3">{num(fp)}</td></tr>
+                  <tr><th className="pr-2 text-right text-xs font-medium text-muted">True: change</th>
                     <td className="rounded bg-info/15 px-2 py-3">{num(fn)}</td><td className="rounded bg-ok/15 px-2 py-3">{num(tp)}</td></tr>
                 </tbody>
               </table>
               {figures[`${m.model}_examples`] && (
                 <details className="mt-4">
-                  <summary className="cursor-pointer text-sm text-accent-300">Show test-split prediction examples</summary>
-                  <img src={figures[`${m.model}_examples`]} alt={`${m.display_name} prediction examples`} loading="lazy" className="mt-3 w-full rounded-lg border border-ink-700" />
+                  <summary className="cursor-pointer text-sm text-forest">Show test-split prediction examples</summary>
+                  <img src={figures[`${m.model}_examples`]} alt={`${m.display_name} prediction examples`} loading="lazy" className="mt-3 w-full rounded-lg border border-rule" />
                 </details>
               )}
             </Card>
@@ -208,14 +208,14 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
 function SampleRunTable({ run }: { run: SampleRun }) {
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-ink-400">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
         <Tag>sample data</Tag>
         <span>{run.samples.length} labelled pairs · {run.threshold ? `threshold ${run.threshold}` : 'each model at its validation-selected threshold'} · {dateTime(run.created_at)}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[560px] text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-ink-400">
-            <tr className="border-b border-ink-700/70">
+          <thead className="eyebrow">
+            <tr className="border-b border-rule">
               <th className="px-3 py-2 font-medium">Model</th>
               <th className="px-3 py-2 text-right font-medium">Precision</th>
               <th className="px-3 py-2 text-right font-medium">Recall</th>
@@ -226,10 +226,10 @@ function SampleRunTable({ run }: { run: SampleRun }) {
           </thead>
           <tbody>
             {run.models.map((m) => (
-              <tr key={m.model} className="border-b border-ink-800 last:border-0">
-                <td className="px-3 py-2.5 font-medium text-ink-100">
+              <tr key={m.model} className="border-b border-rule last:border-0">
+                <td className="px-3 py-2.5 font-medium text-ink">
                   {m.display_name}
-                  {m.dataset && <div className="text-xs font-normal text-ink-500">{m.dataset} samples · {m.samples?.length ?? 0} pairs{m.threshold != null ? ` · threshold ${m.threshold}` : ''}</div>}
+                  {m.dataset && <div className="text-xs font-normal text-subtle">{m.dataset} samples · {m.samples?.length ?? 0} pairs{m.threshold != null ? ` · threshold ${m.threshold}` : ''}</div>}
                 </td>
                 <td className="px-3 py-2.5 text-right">{pct(m.precision)}</td>
                 <td className="px-3 py-2.5 text-right">{pct(m.recall)}</td>
@@ -241,7 +241,7 @@ function SampleRunTable({ run }: { run: SampleRun }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-ink-500">{run.scope}. Counts are pooled over all pixels of the listed pairs.</p>
+      <p className="mt-3 text-xs text-subtle">{run.scope}. Counts are pooled over all pixels of the listed pairs.</p>
     </>
   )
 }

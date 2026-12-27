@@ -13,6 +13,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.72.0",
     "react": "^19.3.1",

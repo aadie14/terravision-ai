@@ -1,36 +1,52 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/source-serif-4/opsz.css';
 @import 'leaflet/dist/leaflet.css';
 
+/* Editorial Light. Tokens are named by role, so a colour can change without renaming classes.
+   Text tokens (ink, soft, muted, subtle and the status colours) meet WCAG AA on ivory, paper and sage. */
 @theme {
-  --font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
+  --font-mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
 
-  --color-ink-950: #05070d;
-  --color-ink-900: #0a0e18;
-  --color-ink-850: #101624;
-  --color-ink-800: #161e30;
-  --color-ink-700: #222c43;
-  --color-ink-600: #31405f;
-  --color-ink-500: #5a6b8c;
-  --color-ink-400: #8391ae;
-  --color-ink-300: #a9b6d0;
-  --color-ink-200: #d0d9ec;
-  --color-ink-100: #f1f5fd;
+  /* surfaces */
+  --color-ivory: #f5f3ec;
+  --color-paper: #fbfaf6;
+  --color-sage: #e5e8de;
+  --color-well: #1d231f; /* behind imagery only */
 
-  --color-accent-300: #a5b8ff;
-  --color-accent-400: #7b93ff;
-  --color-accent-500: #5b74f5;
-  --color-accent-600: #4559d6;
+  /* text */
+  --color-ink: #242a26;
+  --color-soft: #3e4740;
+  --color-muted: #525c54;
+  --color-subtle: #5f6961;
 
-  --color-change: #ff3b5c;
-  --color-ok: #34d399;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
-  --color-info: #60a5fa;
+  /* lines */
+  --color-rule: #d8dacf;
+  --color-rule-strong: #b9bfb1;
+  --color-control: #7f897f; /* input borders, 3:1 on paper */
+
+  /* accent */
+  --color-forest: #344b3d;
+  --color-forest-deep: #26382d;
+
+  /* status */
+  --color-ok: #2c6844;
+  --color-warn: #8a4b1f;
+  --color-bad: #9b2f2f;
+  --color-info: #3a5f78;
+
+  /* small, crisp corners */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
@@ -41,30 +57,24 @@ body,
 
 body {
   margin: 0;
-  background:
-    radial-gradient(900px 420px at 12% -8%, rgb(91 116 245 / 0.16), transparent 65%),
-    radial-gradient(700px 380px at 100% 0%, rgb(34 211 238 / 0.08), transparent 60%),
-    var(--color-ink-950);
-  background-attachment: fixed;
-  color: var(--color-ink-100);
+  background: var(--color-ivory);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: 'cv11', 'ss01';
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent-400) 35%, transparent);
+  background: color-mix(in srgb, var(--color-forest) 22%, transparent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-600) transparent;
+  scrollbar-color: var(--color-rule-strong) transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent-400);
+  outline: 2px solid var(--color-forest);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 .tabular {
@@ -75,23 +85,37 @@ body {
   image-rendering: pixelated;
 }
 
-/* Leaflet on a dark UI */
+.surface {
+  border: 1px solid var(--color-rule);
+  background: var(--color-paper);
+  border-radius: var(--radius-xl);
+}
+
+/* Small capitals label used above figures, fields and sections */
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
 .leaflet-container {
-  background: var(--color-ink-900);
+  background: var(--color-sage);
   font-family: var(--font-sans);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-xl);
 }
 .leaflet-control-attribution {
-  background: rgba(10, 16, 28, 0.78) !important;
-  color: var(--color-ink-300) !important;
+  background: rgb(251 250 246 / 0.88) !important;
+  color: var(--color-muted) !important;
 }
 .leaflet-control-attribution a {
-  color: var(--color-accent-300) !important;
+  color: var(--color-forest) !important;
 }
 .leaflet-bar a {
-  background: var(--color-ink-800) !important;
-  color: var(--color-ink-100) !important;
-  border-color: var(--color-ink-600) !important;
+  background: var(--color-paper) !important;
+  color: var(--color-ink) !important;
+  border-color: var(--color-rule) !important;
 }
 .leaflet-container.drawing {
   cursor: crosshair !important;
@@ -114,13 +138,13 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-.surface {
-  border: 1px solid rgb(123 147 255 / 0.14);
-  background: linear-gradient(180deg, rgb(22 30 48 / 0.82), rgb(13 18 30 / 0.86));
-  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.03);
-  border-radius: 1.1rem;
+  /* a finished one-shot slide would leave the bar out of view: show it at rest instead */
+  .progress-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
+  }
 }
