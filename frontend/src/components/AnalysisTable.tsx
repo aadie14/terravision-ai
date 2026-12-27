@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { dateTime, modelLabel, pct, seconds } from '../lib/format'
 import type { AnalysisSummary } from '../lib/types'
-import { StatusBadge } from './ui'
+import { Meter, StatusBadge } from './ui'
 
 export function AnalysisTable({ items, onDelete, deletingId }: {
   items: AnalysisSummary[]
@@ -43,7 +43,7 @@ export function AnalysisTable({ items, onDelete, deletingId }: {
               <td className="px-3 py-2.5">
                 <StatusBadge status={item.status} />
               </td>
-              <td className="tabular px-3 py-2.5 text-right text-soft">{pct(item.changed_fraction)}</td>
+              <td className="tabular px-3 py-2.5 text-right text-soft">{pct(item.changed_fraction)}{item.changed_fraction != null && <Meter value={item.changed_fraction} color="#e2921c" />}</td>
               <td className="tabular px-3 py-2.5 text-right text-soft">{seconds(item.inference_seconds)}</td>
               <td className="whitespace-nowrap px-3 py-2.5 text-muted">{dateTime(item.created_at)}</td>
               {onDelete && (

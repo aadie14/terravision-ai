@@ -31,7 +31,7 @@ function matchingModel(models: ModelInfo[], sample: Sample | undefined, preferre
 }
 
 const HEADER = (
-  <PageHeader title="New analysis" description="Choose where the imagery comes from, check the pair, then run change detection." />
+  <PageHeader eyebrow="Workspace" title="New analysis" description="Choose where the imagery comes from, check the pair, then run change detection." />
 )
 
 export function NewAnalysisPage() {

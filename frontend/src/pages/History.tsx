@@ -44,11 +44,11 @@ export function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="Analysis history" description="Every analysis stored in the local database, newest first." />
+      <PageHeader eyebrow="Archive" title="Analysis history" description="Every analysis stored in the local database, newest first." />
       <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status">
         {FILTERS.map((f) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => { setFilter(f); setPage(0) }}
-            className={cx('rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors',
+            className={cx('glow rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors',
               filter === f ? 'bg-sage text-forest' : 'text-soft hover:bg-sage/60')}>
             {f}
           </button>

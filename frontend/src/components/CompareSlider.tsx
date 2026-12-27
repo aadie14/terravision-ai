@@ -9,11 +9,15 @@ const REVEAL_MS = 1100
 const EASE = 'cubic-bezier(0.6, 0, 0.2, 1)'
 const STOPS = [[100, 'Before'], [50, 'Split'], [0, 'After']] as const
 
+/** 80rem is where the results page puts the imagery beside the figures, at the top of the page. */
+const waitsForView = () => typeof IntersectionObserver === 'function' && !window.matchMedia?.('(min-width: 80rem)').matches
+
 /**
  * Before/after reveal slider. Keyboard accessible through the native range input.
  *
  * `intro` plays once for a new result: the divider glides in from the edge, then the predicted change is uncovered
  * from top to bottom. It starts when the images are decoded (`introReady`), and any interaction ends it at once.
+ * On a narrow screen, where the imagery lies below the figures, it also waits until the images are scrolled into view.
  */
 export function CompareSlider({ before, after, beforeLabel = 'T1 · before', afterLabel = 'T2 · after', overlay, intro = false, introReady = true, onIntroEnd }: {
   before: string
@@ -28,6 +32,8 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
   const [position, setPosition] = useState(50)
   const [glide, setGlide] = useState(false)
   const [decoded, setDecoded] = useState(false)
+  const [seen, setSeen] = useState(() => !waitsForView())
+  const frame = useRef<HTMLDivElement>(null)
   const beforeImg = useRef<HTMLImageElement>(null)
   const afterImg = useRef<HTMLImageElement>(null)
   const mask = useRef<HTMLDivElement>(null)
@@ -36,8 +42,8 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
   const end = useRef(onIntroEnd)
   useEffect(() => { end.current = onIntroEnd })
 
-  const playing = intro && decoded
-  const shown = intro && !decoded ? 100 : position // hold on the earlier image until everything can move together
+  const playing = intro && decoded && seen
+  const shown = intro && !playing ? 100 : position // hold on the earlier image until everything can move together
 
   useEffect(() => {
     if (!intro || !introReady) return
@@ -50,6 +56,17 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
       .then(() => { if (!cancelled) setDecoded(true) })
     return () => { cancelled = true }
   }, [intro, introReady])
+
+  useEffect(() => {
+    if (!intro || seen) return
+    // the images must have come well into the screen; an edge peeping in at the bottom is not enough
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      setSeen(true)
+    }, { rootMargin: '0px 0px -45% 0px' })
+    if (frame.current) observer.observe(frame.current)
+    return () => observer.disconnect()
+  }, [intro, seen])
 
   // The inline styles already describe the resting state, so cancelling the animations is all it takes to skip them.
   useLayoutEffect(() => {
@@ -79,9 +96,9 @@ export function CompareSlider({ before, after, beforeLabel = 'T1 · before', aft
 
   return (
     <div>
-      <div className={cx('relative select-none overflow-hidden rounded-xl bg-well', glide && 'slider-glide')}>
+      <div ref={frame} className={cx('relative select-none overflow-hidden rounded-xl bg-well', glide && 'slider-glide')}>
         <img ref={afterImg} src={after} alt={afterLabel} className="block w-full" draggable={false} />
-        <div ref={mask} className="pointer-events-none absolute inset-0" style={intro && !decoded ? { visibility: 'hidden' } : undefined}>
+        <div ref={mask} className="pointer-events-none absolute inset-0" style={intro && !playing ? { visibility: 'hidden' } : undefined}>
           {overlay && <img src={overlay.src} alt="" aria-hidden className="pixelated h-full w-full" style={{ opacity: overlay.opacity }} />}
         </div>
         {playing && <div ref={sweep} className="scan-line pointer-events-none absolute inset-0" aria-hidden />}

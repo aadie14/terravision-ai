@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 
 import { prefersReducedMotion } from './fresh'
 
@@ -99,6 +100,15 @@ export function useReveal<T extends HTMLElement>() {
     }
   }, [])
   return ref
+}
+
+export const canCrossfade = () => typeof document.startViewTransition === 'function' && !prefersReducedMotion()
+
+/** Applies a state update while the element named "result-stage" in the stylesheet blends from its old to its new look. */
+export function crossfade(update: () => void): void {
+  if (!canCrossfade()) return update()
+  const transition = document.startViewTransition(() => flushSync(update))
+  transition.ready.catch(() => undefined) // a quicker second click skips the first blend; its update still applies
 }
 
 const COUNT_MS = 900

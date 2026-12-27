@@ -231,6 +231,9 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
       <ScaleControl position="bottomleft" imperial={false} />
       <CoordinateReadout />
       {items.length > 0 && <MapLegend items={items} />}
+      <div className="map-chip pointer-events-none absolute bottom-7 left-1/2 z-[900] hidden -translate-x-1/2 px-1.5 py-1 sm:block" title="North is up">
+        <svg viewBox="0 0 20 30" className="h-7 w-5" role="img" aria-label="North is up"><path d="M10 11L15 28L10 24Z" fill="var(--color-forest)" /><path d="M10 11L5 28L10 24Z" fill="none" stroke="var(--color-forest)" /><text x="10" y="8" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--color-ink)">N</text></svg>
+      </div>
       {focus && <FitButton target={focus} />}
       {offline && (
         <div role="status" className="map-chip pointer-events-none absolute bottom-7 right-3 z-[900] max-w-[60%] px-2.5 py-1.5 text-xs">

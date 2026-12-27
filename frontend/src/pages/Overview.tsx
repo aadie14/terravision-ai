@@ -168,6 +168,7 @@ function LatestAnalysis({ item }: { item: AnalysisSummary }) {
     <Link to={`/results/${item.id}`} aria-label="Open the latest analysis" className={FRAME}>
       <SettledImage key={item.id} src={artifactUrl(item.id, 't2')} alt="Latest analysed image with predicted change in amber" className="aspect-[3/2] w-full object-cover" />
       {change.overlay && <img src={change.overlay} alt="" aria-hidden className="fade-in pixelated absolute inset-0 h-full w-full object-cover" style={{ opacity: 0.7 }} />}
+      <span className="registration" aria-hidden />
       <span className={CAPTION}>
         <span className="min-w-0">
           <span className="block text-xs text-ivory/80">Latest analysis · {dateTime(item.created_at)}</span>

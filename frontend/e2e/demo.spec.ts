@@ -279,3 +279,22 @@ test('12 dashboard, benchmarks and research work offline, on desktop and mobile'
   }
   expect(errors).toEqual([])
 })
+
+test('13 on a phone the reveal waits until the imagery is on screen', async ({ page }) => {
+  const skip = page.getByRole('button', { name: 'Skip animation' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/new?source=sample')
+  await page.getByRole('button', { name: /north Bengaluru/ }).click()
+  await page.getByRole('button', { name: /run change detection/i }).click()
+  await expect(page.getByTestId('stat-Changed pixels')).toBeVisible({ timeout: 90_000 })
+  await page.waitForTimeout(4000) // longer than the whole reveal
+  await expect(skip).toHaveCount(1)
+  await expect(page.locator('.scan-line')).toHaveCount(0) // has not begun
+  const imagery = page.getByRole('img', { name: 'T1 · before' })
+  await expect(imagery).toHaveCSS('clip-path', 'inset(0px 0% 0px 0px)')
+  await imagery.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await expect(page.locator('.scan-line')).toHaveCount(1)
+  await expect(imagery).toBeInViewport({ ratio: 0.9 })
+  await expect(skip).toHaveCount(0, { timeout: 5_000 }) // plays once and ends by itself
+  await expect(imagery).toHaveCSS('clip-path', 'inset(0px 50% 0px 0px)')
+})

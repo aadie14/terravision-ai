@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { useAsync } from '../lib/hooks'
 import { usePointerEffects } from '../lib/motion'
 import { ContourField } from './ContourField'
+import { Mark } from './Mark'
 import { cx } from './ui'
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -42,20 +43,6 @@ function BackendStatus() {
   )
 }
 
-/** Three contour lines around a summit. */
-function Mark() {
-  return (
-    <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0" aria-hidden>
-      <rect width="40" height="40" rx="3" fill="var(--color-forest)" />
-      <g fill="none" stroke="var(--color-ivory)" strokeWidth="1.5">
-        <path d="M6 22c0-8 6-15 15-15 8 0 13 5 13 12 0 9-7 14-15 14C11 33 6 29 6 22Z" />
-        <path d="M11.5 22c0-5.5 4-10 9.5-10 5 0 8 3 8 7.5 0 5.5-4.5 8.5-9.5 8.5s-8-2.5-8-6Z" />
-        <path d="M17 21c0-2.5 1.800-4.200 4-4.200s3.600 1.200 3.600 3.200c0 2.400-2 3.600-4.100 3.600S17 22.800 17 21Z" />
-      </g>
-    </svg>
-  )
-}
-
 export function Layout() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
@@ -86,7 +73,7 @@ export function Layout() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="relative z-10 border-b border-rule bg-ivory">
+      <header className="site-header relative z-10 border-b border-rule bg-ivory">
         <div className="mx-auto flex h-[4.5rem] max-w-[1520px] items-stretch gap-4 px-4 sm:px-6 lg:px-8">
           <NavLink to="/" className="flex shrink-0 items-center gap-3">
             <Mark />
@@ -105,6 +92,7 @@ export function Layout() {
         {open && <nav className="settle-in flex flex-col border-t border-rule py-2 lg:hidden" aria-label="Primary mobile">{links(true)}</nav>}
       </header>
       <div className="relative min-h-0 flex-1">
+      <span key={pathname} className="passage" aria-hidden />
       {/* behind the scrolling page, not inside it: the terrain stays put while the content moves over it */}
       <ContourField className="absolute inset-0" />
       <main ref={main} className="relative h-full overflow-y-auto">

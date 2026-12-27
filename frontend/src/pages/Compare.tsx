@@ -1,9 +1,10 @@
 import { BarChart3, Download, FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { CityChart } from '../components/CityChart'
 import { Reveal } from '../components/motion'
+import { SectionHead } from '../components/Section'
 import { BenchmarkSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import { Button, Card, cx, EmptyState, ErrorBanner, Meter, PageHeader, Tag } from '../components/ui'
@@ -18,6 +19,7 @@ const LABELS: Record<(typeof METRICS)[number], string> = { precision: 'Precision
 
 const HEADER = (
   <PageHeader
+    eyebrow="Evaluation"
     title="Model comparison"
     description="Transformer versus CNN on identical held-out data. Every number is read from a stored evaluation run; nothing is hard-coded."
   />
@@ -67,9 +69,9 @@ export function ComparePage() {
           )}
         </nav>
         <div className="space-y-14">
-          {Object.entries(bench.datasets).map(([name, ds]) => (
+          {Object.entries(bench.datasets).map(([name, ds], i) => (
             <section key={name} id={`bench-${name}`} className="scroll-mt-6" aria-label={`${name} benchmark`}>
-              <h2 className="font-serif text-3xl font-medium leading-tight text-ink">{DATASET_TITLES[name] ?? name}</h2>
+              <SectionHead number={i + 1} title={DATASET_TITLES[name] ?? name} />
               <BenchmarkSection dataset={name} evaluation={ds.evaluation} models={ds.models} generated={bench.generated_utc} figures={data.figures} />
             </section>
           ))}
@@ -171,7 +173,7 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
   return (
     <>
       {lead !== null && (
-        <p className="mb-6 mt-3 max-w-3xl text-[1.0625rem] leading-relaxed text-soft">
+        <p className="mb-6 max-w-3xl text-[1.0625rem] leading-relaxed text-soft">
           {ranked[0].display_name} leads by {lead.toFixed(1)} points of F1, with {(ranked[0].parameters / ranked[1].parameters).toFixed(0)}× the parameters
           and {(ranked[0].latency_ms_median / ranked[1].latency_ms_median).toFixed(1)}× the time per tile.
         </p>
@@ -192,16 +194,18 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
         </dl>
         <div className="h-72 min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-              <CartesianGrid stroke="#d8dacf" vertical={false} />
+            <BarChart data={chart} margin={{ top: 22, right: 8, left: -12, bottom: 0 }} barGap={6}>
+              <CartesianGrid stroke="#d8dacf" strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="metric" stroke="#525c54" fontSize={11} tickLine={false} interval={0} />
-              <YAxis domain={[0, 100]} stroke="#525c54" fontSize={12} tickLine={false} unit="%" />
+              <YAxis domain={[0, 100]} stroke="#525c54" fontSize={12} tickLine={false} axisLine={false} unit="%" />
               <Tooltip cursor={{ fill: 'rgb(229 232 222 / 0.6)' }} contentStyle={{ background: '#fbfaf6', border: '1px solid #b9bfb1', borderRadius: 4, color: '#242a26', fontSize: 12 }}
                 formatter={(value) => `${Number(value).toFixed(2)}%`} />
               <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
               {ranked.map((m) => (
-                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44}
-                  isAnimationActive={false} />
+                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[2, 2, 0, 0]} maxBarSize={44}
+                  isAnimationActive={false}>
+                  <LabelList dataKey={m.model} position="top" fontSize={11} fill="#3e4740" className="bar-value" formatter={(value) => Number(value).toFixed(1)} />
+                </Bar>
               ))}
             </BarChart>
           </ResponsiveContainer>

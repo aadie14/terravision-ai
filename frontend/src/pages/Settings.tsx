@@ -23,7 +23,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings & system status" description="Backend health, compute device, limits and local display preferences."
+      <PageHeader eyebrow="System" title="Settings & system status" description="Backend health, compute device, limits and local display preferences."
         actions={<Button onClick={reload}><RefreshCw className="h-4 w-4" aria-hidden /> Refresh</Button>} />
 
       {loading && !data ? <PanelsSkeleton label="Checking backend…" count={6} /> : error || !data ? (

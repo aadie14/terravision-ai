@@ -6,18 +6,23 @@ import { AnalysisTable } from '../components/AnalysisTable'
 import { CompareSlider } from '../components/CompareSlider'
 import { GeoMap } from '../components/maps'
 import { Disclosure } from '../components/Disclosure'
+import { Finding, Masthead } from '../components/Finding'
 import { LayerViewer } from '../components/LayerViewer'
 import { CHANGE_RGB, OUTLINE_RGB, useTintedOverlay } from '../components/maskOverlay'
+import { Mark } from '../components/Mark'
 import { ScanViewer } from '../components/ScanViewer'
+import { SectionHead } from '../components/Section'
 import { ResultSkeleton, TableSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import {
   Button, Card, cx, EmptyState, ErrorBanner, Field, KeyValue, Meter, PageHeader, StatCard, StatusBadge, WarningList,
 } from '../components/ui'
 import { api, artifactUrl, downloadUrl } from '../lib/api'
+import { imageDates } from '../lib/findings'
 import { area, dateTime, modelLabel, num, params, pct, seconds } from '../lib/format'
 import { markStarted, prefersReducedMotion, takeStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
+import { canCrossfade, crossfade } from '../lib/motion'
 import type { AnalysisDetail, AnalysisResults, Bounds, Metrics, ModelInfo } from '../lib/types'
 
 const CHANGE = `rgb(${CHANGE_RGB.join(' ')})`
@@ -38,7 +43,7 @@ export function ResultsIndexPage() {
   const { data, error, loading, reload } = useAsync(() => api.listAnalyses({ limit: 25 }), [], 6000)
   return (
     <>
-      <PageHeader title="Change detection results" description="Open an analysis to inspect its change mask, overlay, metrics and downloads." />
+      <PageHeader eyebrow="Archive" title="Change detection results" description="Open an analysis to inspect its change mask, overlay, metrics and downloads." />
       {loading && !data ? <TableSkeleton label="Loading results…" /> : error && !data ? <ErrorBanner error={error} onRetry={reload} /> : data && data.items.length ? (
         <Card><AnalysisTable items={data.items} /></Card>
       ) : (
@@ -114,7 +119,7 @@ export function ResultsPage() {
   if (!results) {
     return (
       <>
-        <PageHeader title={detail.name || 'Analysis'} description={<StatusBadge status={detail.status} />} />
+        <PageHeader eyebrow="Change detection report" title={detail.name || 'Analysis'} description={<StatusBadge status={detail.status} />} />
         <div className={STAGE}>
           <Card title="Image pair" subtitle={detail.status === 'queued' ? 'Waiting to be analysed' : 'The model is comparing the two dates'}>
             <div className="mx-auto" style={frame(detail.width, detail.height)}>
@@ -122,6 +127,7 @@ export function ResultsPage() {
             </div>
           </Card>
           <div className="border-t border-ink/60 pt-4" aria-live="polite">
+            <Mark working className="mb-5 h-14 w-14" />
             <p className="font-serif text-2xl font-medium leading-snug text-ink">
               {detail.status === 'queued' ? 'Waiting for the inference worker…' : `Running ${modelLabel(detail.model_key)} inference…`}
             </p>
@@ -147,6 +153,11 @@ function WarningBlock({ detail }: { detail: AnalysisDetail }) {
 
 /** Image on the left, figures and controls beside it. Shared by the running and the finished state, so the image stays put. */
 const STAGE = 'grid items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
+
+const VIEW_TITLES: Record<View, string> = {
+  slider: 'Before and after.', layers: 'Layers.', side: 'Side by side.', overlay: 'Overlay.', mask: 'Change mask.', confidence: 'Confidence.',
+  uncertainty: 'Uncertainty.', truth: 'Ground truth.', map: 'Change map.',
+}
 
 type View = 'layers' | 'slider' | 'side' | 'overlay' | 'mask' | 'confidence' | 'uncertainty' | 'truth' | 'map'
 
@@ -217,21 +228,30 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results.has_ground_truth, results.geospatial, analysis.artifacts])
 
-  const stats = results.statistics
-  const changedM2 = results.geospatial ? results.geospatial.changed_area_m2
-    : analysis.inputs.pixel_size_m ? stats.changed_pixels * analysis.inputs.pixel_size_m ** 2 : null
+  const dates = imageDates(data)
+  const change = `Amber marks predicted change at threshold ${results.threshold.toFixed(2)}.`
+  const caption: Record<View, string> = {
+    slider: `${dates.t1 ?? 'The earlier image'} against ${dates.t2 ?? 'the later image'}. ${change}`,
+    layers: `Every layer on one pixel grid. ${change}`,
+    side: `The same ground on both dates. ${change}`,
+    overlay: `Predicted change on the later image. ${change}`,
+    mask: 'The binary result: white pixels are predicted change, black pixels are not.',
+    confidence: 'Probability of change for each pixel, before the threshold is applied.',
+    uncertainty: 'Where the model was least decided.',
+    truth: 'The labelled change beside the errors of the prediction.',
+    map: `Predicted change in its place on the ground. ${change}`,
+  }
   const warnings = analysis.inputs.warnings ?? []
 
   return (
     <>
       <PageHeader
+        eyebrow={`Change detection report · No. ${id.slice(0, 8)}`}
         title={analysis.name || 'Analysis'}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <StatusBadge status={analysis.status} />
-            <span className="font-mono text-xs">{id.slice(0, 8)}</span>
             <span>{dateTime(analysis.created_at)}</span>
-            <span>{results.image.width}×{results.image.height}px</span>
             {results.georeferenced && <span className="flex items-center gap-1 text-forest"><MapPin className="h-3.5 w-3.5" aria-hidden />georeferenced</span>}
           </span>
         }
@@ -239,25 +259,38 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           onStarted={(newId) => { markStarted(newId); navigate(`/results/${newId}`) }} />}
       />
 
-      {warnings.length > 0 && <div className="mb-4"><WarningList warnings={warnings} /></div>}
+      <Masthead data={data} fresh={fresh} />
+
+      {warnings.length > 0 && <div className="mb-6"><WarningList warnings={warnings} /></div>}
 
       <div className="space-y-8">
-        <div className={STAGE}>
-        <Card
+        {/* Read in this order on a phone; on a wide screen the imagery takes the left column */}
+        <div className={cx(STAGE, 'xl:grid-rows-[auto_1fr]')}>
+        <div className="xl:col-start-2 xl:row-start-1">
+      <Finding data={data} color={CHANGE} fresh={fresh} />
+      {results.metrics ? (
+        <div className={cx('mt-3 grid grid-cols-2 gap-x-5', fresh && 'arrive')}>
+          <StatCard label="F1-score" tone="ok" meter={results.metrics.f1} meterColor="var(--color-ok)" value={pct(results.metrics.f1)} hint="vs the ground-truth mask you supplied" />
+          <StatCard label="IoU" tone="ok" meter={results.metrics.iou} meterColor="var(--color-ok)" value={pct(results.metrics.iou)} hint="intersection over union" />
+        </div>
+      ) : <p className="text-xs text-subtle">No ground-truth mask, so precision, recall, F1 and IoU are unavailable.</p>}
+        </div>
+        <Card className="xl:col-start-1 xl:row-span-2 xl:row-start-1"
           title="Visual comparison"
           action={updating ? <span className="flex items-center gap-1.5 text-xs text-muted"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />updating</span> : undefined}
         >
-          <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Result view">
+          <div className="mb-3 flex flex-wrap gap-x-1 gap-y-1.5" role="tablist" aria-label="Result view">
             {views.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => { setIntro(false); setView(key) }}
-                className={cx('glow rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => { if (key !== view) crossfade(() => { setIntro(false); setView(key) }) }}
+                className={cx('glow rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
                   view === key ? 'bg-sage text-forest' : 'text-soft hover:bg-sage/60')}>
                 {label}
               </button>
             ))}
           </div>
 
-          <div key={view} className={cx('mx-auto', !intro && 'fade-in')} style={['side', 'truth', 'map'].includes(view) ? undefined : frame(results.image.width, results.image.height)}>
+          <div className="result-stage">
+          <div key={view} className={cx('mx-auto', !intro && !canCrossfade() && 'fade-in')} style={['side', 'truth', 'map'].includes(view) ? undefined : frame(results.image.width, results.image.height)}>
           {view === 'layers' && (
             <LayerViewer before={input('t1')} after={input('t2')} layers={[
               { key: 'overlay', label: 'Change overlay (amber)', src: overlay ?? '', on: true, opacity },
@@ -310,7 +343,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           )}
           {view === 'map' && results.geospatial && (
             <>
-              <GeoMap
+              <div className="map-plate"><GeoMap
                 focus={results.geospatial.map_overlay_bounds}
                 polygons={showOverlay ? polygons.data : null}
                 polygonsReveal={`regions-${id}`}
@@ -324,7 +357,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
                   ...(has('map_t2') ? [{ key: 't2', url: input('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
                   ...(showOverlay && mapOverlay ? [{ key: mapOverlay, reveal: `change-${id}`, url: mapOverlay, bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
                 ]}
-              />
+              /></div>
               <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 lg:grid-cols-4">
                 {([
                   ['Centre', centre(results.geospatial.bounds_wgs84)],
@@ -340,32 +373,10 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           )}
 
           </div>
+          <p className="mt-4 border-t border-rule pt-3 text-sm leading-relaxed text-soft"><span className="mr-2 font-serif font-semibold text-ink">{VIEW_TITLES[view]}</span>{caption[view]}</p>
+          </div>
         </Card>
-        <div>
-      <div className={cx('grid grid-cols-2 gap-x-5 gap-y-4', fresh && 'arrive')}>
-        <StatCard label="Changed area" tone="accent" value={changedM2 === null ? 'n/a' : `${(changedM2 / 1e4).toFixed(2)} ha`}
-          hint={changedM2 === null ? 'needs georeferencing or a pixel size' : `${(changedM2 / 1e6).toFixed(4)} km² · predicted`} />
-        <StatCard label="Changed pixels" tone="accent" meter={stats.changed_fraction} meterColor={CHANGE} value={`${stats.changed_percent.toFixed(2)}%`}
-          hint={`${num(stats.changed_pixels)} of ${num(stats.total_pixels)} analysed px`} />
-        <StatCard label="Detected regions" value={num(stats.region_count)}
-          hint={results.min_region_pixels ? `regions under ${results.min_region_pixels} px removed` : 'connected areas of change'} />
-        <StatCard label="Mean probability" meter={stats.mean_probability_in_change} value={pct(stats.mean_probability_in_change, 1)} hint="inside predicted change; not calibrated" />
-        <StatCard label="Location" value={<span className="block text-xl leading-snug">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
-          hint={results.location ? (results.location.primary_state ? `${results.location.primary_state} · from image coordinates` : 'outside the bundled boundaries') : analysis.inputs.location?.state ? `${analysis.inputs.location.state} · declared by user` : 'no georeferencing'} />
-      {results.metrics && (
-        <>
-          <StatCard label="F1-score" tone="ok" meter={results.metrics.f1} meterColor="var(--color-ok)" value={pct(results.metrics.f1)} hint="vs the ground-truth mask you supplied" />
-          <StatCard label="IoU" tone="ok" meter={results.metrics.iou} meterColor="var(--color-ok)" value={pct(results.metrics.iou)} hint="intersection over union" />
-        </>
-      )}
-      </div>
-      <p className="mt-3 text-xs text-subtle">
-        {results.inference.tiles} tiles · {seconds(results.inference.seconds)} on {results.inference.device.toUpperCase()}
-        {results.metrics ? '' : ' · No ground-truth mask, so precision, recall, F1 and IoU are unavailable.'}
-      </p>
-
-
-        <section className="mt-6 border-t border-rule pt-5" aria-label="Adjust the result">
+        <section className="border-t border-rule pt-5" aria-label="Adjust the result">
           <div className="grid gap-5">
             <Field label={`Threshold · ${threshold.toFixed(2)}`} htmlFor="res-threshold" hint="Re-thresholds the stored probability map; no new inference is run.">
               <input id="res-threshold" type="range" min={0.05} max={0.95} step={0.01} value={threshold}
@@ -389,8 +400,9 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           </label>
         </section>
         </div>
-        </div>
 
+        <section className="pt-8" aria-labelledby="record">
+        <SectionHead id="record" title="Supporting record">Where the images came from, how the result was computed, and the files to check or reuse it.</SectionHead>
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           <Card title="Report">
             <a href={`/api/analyses/${id}/report`} download
@@ -411,7 +423,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
               ['Checkpoint', <span key="v" className="font-mono text-xs">{results.model.checkpoint.version}</span>],
               ['Trained on', results.model.checkpoint.trained_on ?? 'n/a'],
               ['Validation F1', pct(results.model.checkpoint.val_f1)],
-              ['Tile / overlap', `${results.inference.tile_size}px / ${results.inference.tile_overlap}px`],
+              ['Tile / overlap', `${results.inference.tile_size}px / ${results.inference.tile_overlap}px · ${results.inference.tiles} tiles`],
               ['Processing time', `${seconds(results.inference.seconds)} on ${results.inference.device.toUpperCase()}`],
             ]} />
           </Disclosure>
@@ -475,6 +487,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
             {!results.georeferenced && <p className="mt-3 text-xs text-subtle">GeoTIFF and GeoJSON exports require georeferenced input.</p>}
           </Disclosure>
         </div>
+        </section>
       </div>
     </>
   )

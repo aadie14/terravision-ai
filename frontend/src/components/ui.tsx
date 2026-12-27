@@ -188,10 +188,11 @@ export function Tag({ children, tone = 'default' }: { children: ReactNode; tone?
   return <span className={cx('rounded-md border px-1.5 py-0.5 text-[11px] font-medium', tones[tone])}>{children}</span>
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions, eyebrow }: { title: string; eyebrow?: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
+        {eyebrow && <p className="eyebrow mb-2.5">{eyebrow}</p>}
         <h1 className="font-serif text-4xl font-medium leading-tight tracking-tight text-ink">{title}</h1>
         {description && <p className="mt-2 max-w-3xl text-[0.9375rem] leading-relaxed text-muted">{description}</p>}
       </div>

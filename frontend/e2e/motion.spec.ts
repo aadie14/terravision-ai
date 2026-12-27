@@ -179,3 +179,37 @@ test('touch screens get a still background', async ({ browser, baseURL }) => {
   expect(await redraws(page, 600)).toBe(0)
   await context.close()
 })
+
+test('comparison views blend and quick changes always end on the last choice', async ({ page, request }) => {
+  const { items } = await (await request.get('/api/analyses?limit=50&status=completed')).json()
+  test.skip(!items.length, 'needs a stored analysis')
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(`/results/${items[0].id}`)
+  await page.evaluate(() => {
+    const w = window as unknown as { blends: number }, start = document.startViewTransition.bind(document)
+    w.blends = 0
+    document.startViewTransition = ((update: () => void) => { w.blends += 1; return start(update) }) as typeof document.startViewTransition
+  })
+  for (const name of ['Overlay', 'Change mask', 'Confidence', 'Side by side']) await page.getByRole('tab', { name }).click()
+  await expect(page.getByRole('tab', { name: 'Side by side' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('The same ground on both dates.')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { blends: number }).blends)).toBe(4)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('tab', { name: 'Overlay' }).click()
+  await expect(page.getByText('Predicted change on the later image.')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { blends: number }).blends)).toBe(4)
+  expect(errors).toEqual([])
+})
+
+test('the architecture drawing is complete with reduced motion and gives way to small drawings on a phone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/research')
+  const drawing = page.getByRole('img', { name: /^Architecture: two images/ })
+  await expect(drawing).toBeVisible()
+  expect(await drawing.locator('.wire').evaluateAll((all) => all.every((el) => getComputedStyle(el).strokeDasharray === 'none'))).toBe(true)
+  expect(await drawing.locator('.pulse').evaluateAll((all) => all.every((el) => getComputedStyle(el).opacity === '0'))).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(drawing).toBeHidden()
+  await expect(page.locator('.stage svg:visible')).toHaveCount(6)
+})
