@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { CityChart } from '../components/CityChart'
+import { Reveal } from '../components/motion'
 import { BenchmarkSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import { Button, Card, cx, EmptyState, ErrorBanner, Meter, PageHeader, Tag } from '../components/ui'
@@ -111,7 +112,7 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
     <Card title="Domain shift: does a LEVIR-CD model work on Sentinel-2?"
       subtitle="Same OSCD test cities, models trained only on 0.5 m LEVIR-CD imagery versus models fine-tuned on OSCD">
       {pairs.length > 0 && (
-        <dl className="mb-6 grid gap-x-10 gap-y-6 md:grid-cols-2">
+        <Reveal className="mb-6"><dl className="grid gap-x-10 gap-y-6 md:grid-cols-2">
           {pairs.map((p) => (
             <div key={p.name}>
               <dt className="text-sm text-soft">{p.name}, F1 after fine-tuning</dt>
@@ -121,7 +122,7 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
               </dd>
             </div>
           ))}
-        </dl>
+        </dl></Reveal>
       )}
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[620px] text-left text-sm">
@@ -176,7 +177,7 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
         </p>
       )}
       <Card title={`${dataset} test split`} subtitle={`${models[0]?.num_images ? `${num(models[0].num_images)} held-out test cities` : `${num(models[0]?.num_patches)} held-out patches`} · ${evaluation ?? ''} · ${thresholds.length === 1 ? `threshold ${thresholds[0]}` : 'each model at its validation-selected threshold'} · evaluated ${dateTime(generated)}`}>
-        <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[17rem_minmax(0,1fr)]">
+        <Reveal className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[17rem_minmax(0,1fr)]">
         <dl className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1">
           {ranked.map((m) => (
             <div key={m.model}>
@@ -200,12 +201,12 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
               <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
               {ranked.map((m) => (
                 <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44}
-                  animationDuration={700} animationEasing="ease-out" />
+                  isAnimationActive={false} />
               ))}
             </BarChart>
           </ResponsiveContainer>
         </div>
-        </div>
+        </Reveal>
         <p className="mt-4 text-xs text-muted">Most pixels never change, so accuracy is high for every model. F1 and IoU say more about change detection.</p>
       </Card>
 

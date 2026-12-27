@@ -234,7 +234,7 @@ export function SatellitePanel() {
               onDrawn={(bbox) => { setAoi(bbox); setDrawing(false); setCandidates(null) }}
               overlays={shown ? [
                 { key: `t2-${shown.id}`, url: artifactUrl(shown.id, 'map_t2'), bounds: shown.bounds, opacity: 1 },
-                ...(change.overlay ? [{ key: change.overlay, url: change.overlay, bounds: shown.bounds, opacity: 0.8 }] : []),
+                ...(change.overlay ? [{ key: change.overlay, reveal: `change-${shown.id}`, url: change.overlay, bounds: shown.bounds, opacity: 0.8 }] : []),
               ] : []} />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
               <span className="tabular">

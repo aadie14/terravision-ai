@@ -58,7 +58,7 @@ export function StatCard({ label, value, hint, icon, meter, meterColor, tone = '
     warn: 'text-warn',
   }
   return (
-    <div className="border-t border-ink/60 pb-2 pt-3">
+    <div className="stat border-t border-ink/60 pb-2 pt-3">
       <div className="eyebrow flex items-center justify-between gap-2">
         <span>{label}</span>
         {icon && <span className="text-subtle">{icon}</span>}
@@ -77,10 +77,10 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export function Button({ variant = 'secondary', loading, className, children, disabled, ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-forest text-ivory enabled:hover:bg-forest-deep font-semibold',
+    primary: 'glow-dark bg-forest text-ivory enabled:hover:bg-forest-deep font-semibold',
     secondary: 'bg-paper text-ink enabled:hover:border-forest enabled:hover:bg-sage/60 border border-rule-strong',
     ghost: 'text-soft hover:bg-sage',
-    danger: 'bg-bad text-ivory hover:bg-bad/90 font-semibold',
+    danger: 'glow-dark bg-bad text-ivory hover:bg-bad/90 font-semibold',
   }
   return (
     <button
@@ -88,8 +88,8 @@ export function Button({ variant = 'secondary', loading, className, children, di
       {...rest}
       disabled={disabled || loading}
       className={cx(
-        'group/btn inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition-[color,background-color,border-color,transform] duration-200',
-        'enabled:active:translate-y-px',
+        'glow group/btn inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition-[color,background-color,border-color,translate,scale] duration-200',
+        'enabled:active:translate-y-px enabled:active:scale-[0.985]',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,

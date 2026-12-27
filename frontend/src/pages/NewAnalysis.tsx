@@ -120,7 +120,7 @@ export function NewAnalysisPage() {
           ['satellite', 'Fetch Sentinel-2', 'Any place in India, needs internet', Satellite],
         ] as const).map(([key, label, hint, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={mode === key} aria-label={label} onClick={() => setMode(key)}
-            className={cx('source-tab flex items-center gap-3.5 px-5 py-3.5 text-left transition-colors duration-200', mode === key ? 'bg-sage' : 'hover:bg-sage/50')}>
+            className={cx('source-tab glow flex items-center gap-3.5 px-5 py-3.5 text-left transition-colors duration-200', mode === key ? 'bg-sage' : 'hover:bg-sage/50')}>
             <Icon className={cx('h-5 w-5 shrink-0', mode === key ? 'text-forest' : 'text-muted')} aria-hidden />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-ink">{label}</span>
@@ -285,7 +285,7 @@ function SampleStage({ sample }: { sample: Sample }) {
 function SampleCard({ sample, selected, onSelect }: { sample: Sample; selected: boolean; onSelect: () => void }) {
   return (
     <button type="button" onClick={onSelect} aria-pressed={selected}
-      className={cx('group flex items-center gap-3.5 rounded-xl border p-2.5 text-left transition-colors',
+      className={cx('tilt group flex items-center gap-3.5 rounded-xl border p-2.5 text-left',
         selected ? 'border-forest bg-sage' : 'border-rule-strong bg-paper hover:border-forest')}>
       <span className="grid shrink-0 grid-cols-2 gap-0.5 overflow-hidden rounded-md bg-well">
         <SettledImage src={sampleUrl(sample.id, 't1')} alt="" className="h-16 w-14 object-cover" />

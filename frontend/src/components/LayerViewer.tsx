@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { cx } from './ui'
 
-export interface Layer { key: string; label: string; src: string; on?: boolean; opacity?: number }
+export interface Layer { key: string; label: string; src: string; on?: boolean; opacity?: number; /** uncovered from top to bottom */ wipe?: boolean }
 
 /** Every layer has the same pixel grid, so stacking them keeps one spatial extent. Zoom with the wheel or buttons, drag to pan. */
 export function LayerViewer({ before, after, layers }: { before: string; after: string; layers: Layer[] }) {
@@ -75,7 +75,7 @@ export function LayerViewer({ before, after, layers }: { before: string; after: 
           <img src={before} alt="before image" aria-hidden={base === 'after'} draggable={false}
             className={cx('absolute inset-0 h-full w-full transition-opacity duration-500', base === 'before' ? 'opacity-100' : 'opacity-0')} />
           {layers.filter((l) => on[l.key] && l.src).map((l) => (
-            <img key={l.key} src={l.src} alt={l.label} draggable={false} className="fade-in pixelated absolute inset-0 h-full w-full"
+            <img key={l.key} src={l.src} alt={l.label} draggable={false} className={cx(l.wipe ? 'layer-wipe' : 'fade-in', 'pixelated absolute inset-0 h-full w-full')}
               style={{ opacity: l.opacity ?? 1 }} />
           ))}
         </div>

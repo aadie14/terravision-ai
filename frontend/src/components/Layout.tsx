@@ -1,9 +1,10 @@
 import { BookOpen, History, LayoutDashboard, Menu, PlusCircle, Settings, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { api } from '../lib/api'
 import { useAsync } from '../lib/hooks'
+import { usePointerEffects } from '../lib/motion'
 import { ContourField } from './ContourField'
 import { cx } from './ui'
 
@@ -59,6 +60,7 @@ export function Layout() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
+  usePointerEffects()
 
   // main is the scroll container and outlives the page, so a new page has to start at its top
   useEffect(() => { if (main.current) main.current.scrollTop = 0 }, [pathname])
@@ -66,7 +68,8 @@ export function Layout() {
   const links = (mobile: boolean) => NAV.map(({ to, label, icon: Icon, match }) => {
     const active = match.some((m) => (m === '/' ? pathname === '/' : pathname.startsWith(m)))
     return (
-      <NavLink key={to} to={to} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined}
+      // not NavLink: it drops aria-current on the other pages of a section, such as /research
+      <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined}
         className={cx('text-sm transition-colors duration-200', active ? 'text-forest' : 'text-muted hover:text-ink',
           mobile ? cx('flex items-center gap-3 border-l-2 px-4 py-3', active ? 'border-forest bg-sage/60 font-semibold' : 'border-transparent')
             : 'nav-link flex items-center whitespace-nowrap')}>
@@ -77,7 +80,7 @@ export function Layout() {
             <span className="invisible col-start-1 row-start-1 font-semibold" aria-hidden>{label}</span>
           </span>
         )}
-      </NavLink>
+      </Link>
     )
   })
 
@@ -101,13 +104,15 @@ export function Layout() {
         </div>
         {open && <nav className="settle-in flex flex-col border-t border-rule py-2 lg:hidden" aria-label="Primary mobile">{links(true)}</nav>}
       </header>
-      <main ref={main} className="relative flex-1 overflow-y-auto">
-        {/* full height only behind the dashboard introduction; elsewhere it stops at the page heading */}
-        <ContourField className={cx('contours pointer-events-none absolute inset-x-0 top-0 w-full', pathname === '/' ? 'h-[30rem]' : 'h-56')} />
+      <div className="relative min-h-0 flex-1">
+      {/* behind the scrolling page, not inside it: the terrain stays put while the content moves over it */}
+      <ContourField className="absolute inset-0" />
+      <main ref={main} className="relative h-full overflow-y-auto">
         <div key={pathname} className="page-enter relative mx-auto max-w-[1520px] px-4 py-10 sm:px-6 lg:px-8">
           <Outlet />
         </div>
       </main>
+      </div>
     </div>
   )
 }

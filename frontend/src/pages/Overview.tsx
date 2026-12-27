@@ -8,6 +8,7 @@ import { IndiaMap } from '../components/IndiaMap'
 import { Bone, DashboardSkeleton } from '../components/Skeleton'
 import { Button, Card, EmptyState, ErrorBanner, Meter, StatCard } from '../components/ui'
 import { useTintedOverlay } from '../components/maskOverlay'
+import { Counter, Reveal } from '../components/motion'
 import { SettledImage } from '../components/PairStage'
 import { api, artifactUrl, sampleUrl } from '../lib/api'
 import { dateTime, day, DOMAIN_SHORT, FIRST_SAMPLE, MODEL_COLORS, num, pct } from '../lib/format'
@@ -57,25 +58,25 @@ export function OverviewPage() {
       {error && <div className="mb-4"><ErrorBanner error={error} onRetry={reload} title="Live refresh failed — showing last known data" /></div>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total analyses" value={num(stats.total)} icon={<Layers className="h-4 w-4" />}
+        <StatCard label="Total analyses" value={<Counter value={stats.total} format={num} />} icon={<Layers className="h-4 w-4" />}
           hint={`${num(stats.completed)} completed${stats.in_progress ? ` · ${stats.in_progress} in progress` : ''}`} />
         <StatCard label="Total changed area" tone="accent" icon={<Maximize className="h-4 w-4" />}
-          value={stats.analyses_with_area ? `${((stats.total_changed_area_m2 ?? 0) / 1e6).toFixed(2)} km²` : 'n/a'}
+          value={stats.analyses_with_area ? <Counter value={(stats.total_changed_area_m2 ?? 0) / 1e6} format={(v) => `${v.toFixed(2)} km²`} /> : 'n/a'}
           hint={stats.analyses_with_area ? `predicted, summed over ${stats.analyses_with_area} georeferenced run${stats.analyses_with_area === 1 ? "" : "s"} (repeats count again)` : 'no georeferenced analysis yet'} />
         <StatCard label="Mean changed share" icon={<Percent className="h-4 w-4" />}
-          value={stats.mean_changed_percent != null ? `${stats.mean_changed_percent.toFixed(2)}%` : 'n/a'}
+          value={stats.mean_changed_percent != null ? <Counter value={stats.mean_changed_percent} format={(v) => `${v.toFixed(2)}%`} /> : 'n/a'}
           hint={stats.last_changed_percent != null ? `mean share per run · latest ${stats.last_changed_percent.toFixed(2)}%` : 'no completed analyses yet'} />
-        <StatCard label="Geographic coverage" icon={<MapPin className="h-4 w-4" />} value={`${stats.districts_covered?.length ?? 0} ${stats.districts_covered?.length === 1 ? "district" : "districts"}`}
+        <StatCard label="Geographic coverage" icon={<MapPin className="h-4 w-4" />} value={<><Counter value={stats.districts_covered?.length ?? 0} format={num} /> {stats.districts_covered?.length === 1 ? 'district' : 'districts'}</>}
           hint={stats.states_covered?.length ? stats.states_covered.join(', ') : '36 states and UTs supported'} />
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Card title="Indian geographic coverage" subtitle={stats.states_covered?.length ? 'Highlighted: states with a completed analysis' : 'States light up once analysed'}>
-          <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <Reveal className="grid items-center gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             {geo.data?.features ? <IndiaMap shapes={geo.data} highlighted={stats.states_covered ?? []} />
               : geo.loading ? <Bone className="h-[26rem] w-full" /> : <p className="py-16 text-center text-sm text-subtle">Boundary map unavailable.</p>}
             <Coverage stats={stats} />
-          </div>
+          </Reveal>
         </Card>
         <ModelAccuracy models={models.models} />
       </div>
@@ -93,7 +94,7 @@ export function OverviewPage() {
       </Card>
 
       <Disclosure title={`System and model status · ${available.length} of ${models.models.length} models ready${stats.failed ? ` · ${stats.failed} failed analyses` : ''}`} className="mt-4">
-      <div className="grid gap-4 lg:grid-cols-3">
+      <Reveal className="grid gap-4 lg:grid-cols-3">
         <StatCard label="Failed" value={num(stats.failed)} tone={stats.failed ? 'bad' : 'default'} hint="analyses that did not finish" />
         <Card title="Compute" subtitle="Inference device used by the API">
           <div className="flex items-center gap-3">
@@ -116,7 +117,7 @@ export function OverviewPage() {
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-sage">
-                <div className="h-full rounded-full bg-forest"
+                <div className="bar h-full rounded-full bg-forest"
                   style={{ width: `${Math.min(100, ((system.compute.gpu_memory_total_mb - system.compute.gpu_memory_free_mb) / system.compute.gpu_memory_total_mb) * 100)}%` }} />
               </div>
             </div>
@@ -138,7 +139,7 @@ export function OverviewPage() {
                       <span className="tabular">{count}</span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-sage">
-                      <div className={`h-full rounded-full `}
+                      <div className="bar h-full rounded-full"
                         style={{ width: `${stats.total ? (count / stats.total) * 100 : 0}%`, background: MODEL_COLORS[m.key] ?? '#5f6961' }} />
                     </div>
                   </li>
@@ -147,13 +148,13 @@ export function OverviewPage() {
             </ul>
           )}
         </Card>
-      </div>
+      </Reveal>
       </Disclosure>
     </>
   )
 }
 
-const FRAME = 'group relative block overflow-hidden rounded-xl bg-well'
+const FRAME = 'tilt group relative block overflow-hidden rounded-xl bg-well'
 const CAPTION = 'absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-well/95 via-well/70 to-transparent px-5 pb-4 pt-16 text-ivory'
 const OPEN = 'flex shrink-0 items-center gap-1.5 text-sm underline decoration-ivory/40 underline-offset-4 group-hover:decoration-ivory'
 
@@ -227,7 +228,7 @@ function ModelAccuracy({ models }: { models: ModelInfo[] }) {
   return (
     <Card title="How far to trust it" subtitle="F1 on held-out test data, by kind of imagery"
       action={<Link to="/compare" className="text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">Compare</Link>}>
-      <div className="space-y-7">
+      <Reveal className="space-y-7">
         {domains.map((domain) => (
           <section key={domain}>
             <h3 className="eyebrow">{DOMAIN_SHORT[domain] ?? domain}</h3>
@@ -247,7 +248,7 @@ function ModelAccuracy({ models }: { models: ModelInfo[] }) {
             </ul>
           </section>
         ))}
-      </div>
+      </Reveal>
     </Card>
   )
 }

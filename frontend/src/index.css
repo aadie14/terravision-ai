@@ -192,16 +192,19 @@ body {
   animation: breathe 2.2s ease-in-out calc(var(--step, 0) * 110ms) infinite;
 }
 
-/* Contours sit behind the page heading and fade out before the working area */
-.contours {
-  color: color-mix(in srgb, var(--color-forest) 30%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent 12%, #000 78%), linear-gradient(to bottom, #000 35%, transparent);
-  mask-image: linear-gradient(to right, transparent 12%, #000 78%), linear-gradient(to bottom, #000 35%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+/* Warm light behind the contour lines. ContourField eases these variables towards the pointer */
+.contour-light {
+  position: absolute;
+  top: -24rem;
+  left: -24rem;
+  width: 48rem;
+  height: 48rem;
+  background: radial-gradient(closest-side, rgb(255 253 243), rgb(255 253 243 / 0.55) 42%, transparent);
+  opacity: var(--field-on, 0);
+  transform: translate3d(var(--field-x, 0), var(--field-y, 0), 0);
 }
 
-/* Underline that grows from the left: primary navigation and sub-navigation */
+/* Underline that grows from where the pointer came in: primary navigation and sub-navigation */
 .nav-link {
   position: relative;
 }
@@ -212,7 +215,7 @@ body {
   height: 2px;
   background: var(--color-forest);
   transform: scaleX(0);
-  transform-origin: left;
+  transform-origin: var(--gx, 0) 50%;
   transition: transform 280ms var(--ease-settle), opacity 200ms;
 }
 .nav-link:hover::after {
@@ -405,4 +408,226 @@ body {
 }
 .leaflet-top.leaflet-left .leaflet-control {
   margin: 12px 0 0 12px;
+}
+
+/* ---- Pointer light and depth. lib/motion.ts writes --gx, --gy and the tilt; without a mouse nothing here applies. ---- */
+
+/* Only a real mouse: on touch screens a hover state would stay behind after the tap */
+@media (hover: hover) and (pointer: fine) {
+  .glow {
+    position: relative;
+    isolation: isolate;
+  }
+  .glow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(circle 6.5rem at var(--gx, 50%) var(--gy, 50%), var(--glow, rgb(52 75 61 / 0.13)), transparent);
+    opacity: 0;
+    transition: opacity 260ms ease-out;
+    pointer-events: none;
+  }
+  .glow:not(:disabled):hover::before {
+    opacity: 1;
+  }
+  .glow-dark {
+    --glow: rgb(214 226 196 / 0.24);
+  }
+
+  /* Figures lift onto a sheet of paper; the sheet is drawn around the card, so nothing moves */
+  .stat {
+    position: relative;
+    isolation: isolate;
+  }
+  .stat::before {
+    content: '';
+    position: absolute;
+    inset: 0 -0.5rem -0.25rem; /* starts under the top rule */
+    z-index: -1;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: var(--color-paper);
+    box-shadow: 0 1px 2px rgb(36 42 38 / 0.06), 0 10px 24px -14px rgb(36 42 38 / 0.32);
+    opacity: 0;
+    transition: opacity 260ms ease-out;
+    pointer-events: none;
+  }
+  .stat:hover::before {
+    opacity: 1;
+  }
+}
+
+.tilt {
+  transition: transform 700ms var(--ease-settle), box-shadow 500ms ease-out, background-color 200ms, border-color 200ms;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tilt {
+    position: relative;
+  }
+  .tilt[data-tilting] {
+    transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    box-shadow: 0 18px 34px -24px rgb(29 35 31 / 0.55);
+    transition-duration: 180ms, 300ms, 200ms, 200ms;
+  }
+  /* a thin edge that is brightest on the side of the pointer */
+  .tilt::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: radial-gradient(circle 16rem at var(--gx, 50%) var(--gy, 50%), #dfa64c, transparent);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+    pointer-events: none;
+  }
+  .tilt[data-tilting]::after {
+    opacity: 1;
+  }
+}
+
+/* ---- Entrances. data-reveal is only set when motion is welcome (useReveal); "wait" is before the first sight. ---- */
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+@keyframes wipe-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0% 0);
+  }
+}
+@keyframes draw-line {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* bars */
+  [data-reveal='wait'] :is(.meter > span, .bar) {
+    transform: scaleX(0) !important;
+  }
+  [data-reveal='play'] :is(.meter > span, .bar) {
+    transform-origin: left;
+    animation: grow-x 900ms var(--ease-settle) backwards;
+  }
+  [data-reveal] .recharts-bar-rectangle {
+    transform-box: fill-box;
+    transform-origin: bottom;
+  }
+  [data-reveal='wait'] .recharts-bar-rectangle {
+    transform: scaleY(0);
+  }
+  [data-reveal='play'] .recharts-bar-rectangle {
+    animation: grow-y 760ms var(--ease-settle) backwards;
+  }
+  [data-reveal='play'] .recharts-bar-rectangle:nth-child(2) { animation-delay: 70ms; }
+  [data-reveal='play'] .recharts-bar-rectangle:nth-child(3) { animation-delay: 140ms; }
+  [data-reveal='play'] .recharts-bar-rectangle:nth-child(4) { animation-delay: 210ms; }
+  [data-reveal='play'] .recharts-bar-rectangle:nth-child(5) { animation-delay: 280ms; }
+
+  /* test cities: first the distance between the models, then the two scores */
+  [data-reveal='wait'] :is(.city-dot, .city-gap) {
+    opacity: 0;
+  }
+  [data-reveal='play'] .city-gap {
+    transform-origin: left;
+    animation: grow-x 520ms var(--ease-settle) calc(var(--i) * 55ms) backwards;
+  }
+  [data-reveal='play'] .city-dot {
+    animation: pop 380ms var(--ease-settle) calc(var(--i) * 55ms + 160ms) backwards;
+  }
+
+  /* analysed states */
+  [data-reveal='wait'] .state-shape[data-on] {
+    fill: var(--color-sage);
+  }
+  .state-shape[data-on] {
+    transition: fill 900ms ease-out 200ms;
+  }
+
+  /* map layers */
+  .layer-wipe {
+    animation: wipe-down 900ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+  }
+  .region-line {
+    animation: draw-line 1100ms ease-in-out 500ms backwards;
+  }
+  .boundary-line {
+    animation: fade 600ms ease-out backwards;
+  }
+}
+
+/* Research pipeline: the rule is drawn from left to right, then the stage settles under it */
+.stage {
+  position: relative;
+}
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  transform-origin: left;
+}
+.stage rect,
+.stage circle {
+  transition: fill 260ms;
+}
+.stage:hover rect,
+.stage:hover circle {
+  fill: #d5dccb;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .stage[data-reveal='wait'] > * {
+    opacity: 0;
+  }
+  .stage[data-reveal='wait']::before {
+    transform: scaleX(0);
+  }
+  .stage[data-reveal='play']::before {
+    animation: grow-x 700ms var(--ease-settle) calc(var(--i) * 110ms) backwards;
+  }
+  .stage[data-reveal='play'] > * {
+    animation: settle 560ms var(--ease-settle) calc(var(--i) * 110ms + 140ms) backwards;
+  }
+}
+/* stacked on a phone, each stage arrives on its own and has nothing to wait for */
+@media (width < 40rem) {
+  .stage {
+    --i: 0 !important;
+  }
+}
+
+/* Chart hover: the bars that are not meant step back */
+.recharts-bar-rectangle {
+  transition: opacity 180ms;
+}
+.recharts-bar-rectangles:hover .recharts-bar-rectangle:not(:hover) {
+  opacity: 0.5;
+}
+.city-dot {
+  transition: scale 200ms var(--ease-settle);
+}
+.city-row:hover .city-dot {
+  scale: 1.3;
 }

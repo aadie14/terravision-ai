@@ -241,7 +241,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Result view">
             {views.map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => { setIntro(false); setView(key) }}
-                className={cx('rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                className={cx('glow rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                   view === key ? 'bg-sage text-forest' : 'text-soft hover:bg-sage/60')}>
                 {label}
               </button>
@@ -252,7 +252,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
           {view === 'layers' && (
             <LayerViewer before={input('t1')} after={input('t2')} layers={[
               { key: 'overlay', label: 'Change overlay (amber)', src: overlay ?? '', on: true, opacity },
-              { key: 'outline', label: 'Region boundaries', src: outline ?? '', on: true },
+              { key: 'outline', label: 'Region boundaries', src: outline ?? '', on: true, wipe: true },
               { key: 'mask', label: 'Binary mask', src: url('mask'), opacity },
               { key: 'probability', label: 'Probability', src: input('confidence'), opacity },
               ...(has('uncertainty') ? [{ key: 'uncertainty', label: 'Uncertainty', src: input('uncertainty'), opacity }] : []),
@@ -304,6 +304,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
               <GeoMap
                 focus={results.geospatial.map_overlay_bounds}
                 polygons={showOverlay ? polygons.data : null}
+                polygonsReveal={`regions-${id}`}
                 boundary={boundaries.data}
                 boundaryLabel="State boundaries"
                 legend={[
@@ -312,7 +313,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
                 ]}
                 overlays={[
                   ...(has('map_t2') ? [{ key: 't2', url: input('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
-                  ...(showOverlay && mapOverlay ? [{ key: mapOverlay, url: mapOverlay, bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
+                  ...(showOverlay && mapOverlay ? [{ key: mapOverlay, reveal: `change-${id}`, url: mapOverlay, bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
                 ]}
               />
               <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 lg:grid-cols-4">
@@ -384,7 +385,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           <Card title="Report">
             <a href={`/api/analyses/${id}/report`} download
-              className="flex items-center justify-center gap-2 rounded-lg bg-forest px-3 py-2.5 text-sm font-semibold text-ivory hover:bg-forest-deep">
+              className="glow glow-dark flex items-center justify-center gap-2 rounded-lg bg-forest px-3 py-2.5 text-sm font-semibold text-ivory hover:bg-forest-deep">
               <FileText className="h-4 w-4" aria-hidden /> Download PDF report
             </a>
             <p className="mt-2 text-xs text-subtle">Imagery, change overlay and mask, statistics, model, uncertainty and limitations.</p>

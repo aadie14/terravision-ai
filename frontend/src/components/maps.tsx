@@ -125,6 +125,18 @@ function MapLegend({ items }: { items: LegendItem[] }) {
   )
 }
 
+const MAX_DRAWN = 400 // beyond this many outlines, fading is cheaper and reads the same
+
+/** Outlines draw themselves around each region. pathLength makes one dash cover any outline, whatever the zoom. */
+function drawRegions(layer: L.GeoJSON) {
+  const regions = layer.getLayers()
+  for (const region of regions) {
+    const path = region instanceof L.Path ? region.getElement() : null
+    path?.setAttribute('pathLength', '1')
+    path?.classList.add(regions.length > MAX_DRAWN ? 'boundary-line' : 'region-line')
+  }
+}
+
 const BOUNDARY = '#3a5f78'
 const AREA = '#242a26'
 
@@ -133,15 +145,22 @@ export interface OverlayLayer {
   url: string
   bounds: Bounds
   opacity: number
+  /** Uncover this layer from top to bottom, once per name and visit: neither a new threshold nor reopening the map replays it. */
+  reveal?: string
 }
 
+/** Reveals already shown. Outlives the map, which is rebuilt each time its tab is opened. */
+const played = new Set<string>()
+
 /** Leaflet map with an optional AOI rectangle, drawing mode and georeferenced image overlays. */
-export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], height = 'clamp(23rem, 58vh, 44rem)', boundary, boundaryLabel = 'Boundary', polygons, legend = [] }: {
+export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], height = 'clamp(23rem, 58vh, 44rem)', boundary, boundaryLabel = 'Boundary', polygons, polygonsReveal = 'regions', legend = [] }: {
   boundaryLabel?: string
   /** Entries for the overlays; the boundary and the selected area add their own. */
   legend?: LegendItem[]
   boundary?: GeoJSON.FeatureCollection | null
   polygons?: GeoJSON.FeatureCollection | null
+  /** Like `reveal` of a layer: the outlines draw themselves once per name */
+  polygonsReveal?: string
   aoi?: BBox | null
   drawing?: boolean
   onDrawn?: (bbox: BBox) => void
@@ -174,14 +193,22 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
       <TileLayer url={OSM_URL} attribution={OSM_ATTRIBUTION} maxZoom={19} className="basemap"
         eventHandlers={{ tileerror: () => setOffline(true), tileload: () => setOffline(false) }} />
       {overlays.map((layer) => (
-        <ImageOverlay key={layer.key} url={layer.url} bounds={toLatLngBounds(layer.bounds)} opacity={layer.opacity} className="pixelated" />
+        <ImageOverlay key={layer.key} url={layer.url} bounds={toLatLngBounds(layer.bounds)} opacity={layer.opacity} className="pixelated"
+          eventHandlers={{
+            load: (e) => {
+              if (!layer.reveal || played.has(layer.reveal)) return
+              played.add(layer.reveal)
+              ;(e.target as L.ImageOverlay).getElement()?.classList.add('layer-wipe')
+            },
+          }} />
       ))}
       {boundary && boundary.features.length > 0 && (
         <GeoJsonLayer key={`b-${boundary.features.length}-${JSON.stringify(boundary.features[0]?.properties)}`} data={boundary}
-          interactive={false} style={{ color: BOUNDARY, weight: 1.4, fillOpacity: 0 }} />
+          interactive={false} style={{ color: BOUNDARY, weight: 1.4, fillOpacity: 0, className: 'boundary-line' }} />
       )}
       {polygons && polygons.features.length > 0 && (
         <GeoJsonLayer key={`p-${polygons.features.length}`} data={polygons} interactive={false}
+          eventHandlers={{ add: (e) => { if (!played.has(polygonsReveal)) drawRegions(e.target as L.GeoJSON); played.add(polygonsReveal) } }}
           style={{ color: '#fff3d6', weight: 1, opacity: 0.9, fillOpacity: 0 }} />
       )}
       {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: AREA, weight: 3, fillColor: '#fbfaf6', fillOpacity: 0.25 }} />}

@@ -1,8 +1,9 @@
 import { ExternalLink } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import { Card, ErrorBanner, KeyValue, PageHeader, Tag } from '../components/ui'
 import { ListBones, SkeletonRegion } from '../components/Skeleton'
+import { useReveal } from '../lib/motion'
 import references from '../data/references.json'
 import { api } from '../lib/api'
 import { dateTime, DOMAIN_SHORT, params, pct } from '../lib/format'
@@ -70,13 +71,7 @@ export function ResearchPage() {
         <h2 id="architecture" className="font-serif text-3xl font-medium text-ink">From two images to one change mask</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-soft">The primary model is a Siamese Swin Transformer: both dates pass through the same network with the same weights, so their features can be compared directly.</p>
         <ol className="mt-7 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          {PIPELINE.map(([step, detail, glyph], i) => (
-            <li key={step} className="border-t border-ink/60 pt-4">
-              <svg viewBox="0 0 100 64" className="h-20 w-auto" aria-hidden>{glyph}</svg>
-              <h3 className="mt-4 flex gap-2.5 font-serif text-lg font-semibold leading-snug text-ink"><span className="tabular font-normal text-muted">{i + 1}</span>{step}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-soft">{detail}</p>
-            </li>
-          ))}
+          {PIPELINE.map(([step, detail, glyph], i) => <Stage key={step} step={step} detail={detail} glyph={glyph} index={i} />)}
         </ol>
       </section>
 
@@ -127,6 +122,17 @@ export function ResearchPage() {
         </ul>
       </section>
     </>
+  )
+}
+
+/** Each stage waits for its own turn on screen: on a phone they are read one below the other. */
+function Stage({ step, detail, glyph, index }: { step: string; detail: string; glyph: ReactNode; index: number }) {
+  return (
+    <li ref={useReveal<HTMLLIElement>()} className="stage pt-4" style={{ '--i': index } as CSSProperties}>
+      <svg viewBox="0 0 100 64" className="h-20 w-auto" aria-hidden>{glyph}</svg>
+      <h3 className="mt-4 flex gap-2.5 font-serif text-lg font-semibold leading-snug text-ink"><span className="tabular font-normal text-muted">{index + 1}</span>{step}</h3>
+      <p className="mt-1.5 text-sm leading-relaxed text-soft">{detail}</p>
+    </li>
   )
 }
 
