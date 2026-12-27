@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { bboxSizeKm, GeoMap } from '../components/maps'
+import { WorkspaceSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import { Disclosure } from '../components/Disclosure'
-import { Button, Card, cx, ErrorBanner, Field, inputClass, Spinner, Tag, WarningList } from '../components/ui'
+import { Button, Card, cx, ErrorBanner, Field, inputClass, Tag, WarningList } from '../components/ui'
 import { api, ApiError, artifactUrl } from '../lib/api'
 import { dateTime, modelLabel } from '../lib/format'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
@@ -48,7 +49,7 @@ export function SatellitePanel() {
   // bring the check step into view once, when its images arrive
   useEffect(() => { checkCard.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [seen])
 
-  if (base.loading && !base.data) return <Spinner label="Loading map services…" />
+  if (base.loading && !base.data) return <WorkspaceSkeleton label="Loading map services…" />
   if (base.error || !base.data) return <ErrorBanner error={base.error ?? 'No data'} onRetry={base.reload} title="Map services unavailable" />
   const [providers, models, config, completed] = base.data
   const georeferenced = completed.items.filter((a) => a.georeferenced)
@@ -283,7 +284,7 @@ export function SatellitePanel() {
           {error && <ErrorBanner error={error} title="Satellite request failed" />}
 
           {candidates && (
-            <Card title="Candidate scenes" subtitle="3 · Pick one scene per period · cloud cover is for the whole scene">
+            <Card className="settle-in" title="Candidate scenes" subtitle="3 · Pick one scene per period · cloud cover is for the whole scene">
               <SceneList title="T1 · earlier" scenes={candidates.t1} selected={pick.t1} onSelect={(id) => setPick((p) => ({ ...p, t1: id }))} />
               <div className="my-4 border-t border-rule" />
               <SceneList title="T2 · later" scenes={candidates.t2} selected={pick.t2} onSelect={(id) => setPick((p) => ({ ...p, t2: id }))} />
@@ -301,7 +302,7 @@ export function SatellitePanel() {
 
       {preview && (
         <div ref={checkCard}>
-        <Card className="mt-4" title="4 · Check the pair" subtitle={`${preview.width} × ${preview.height} px at 10 m, aligned on one grid`}>
+        <Card className="settle-in mt-4" title="4 · Check the pair" subtitle={`${preview.width} × ${preview.height} px at 10 m, aligned on one grid`}>
           <div className="grid gap-4 md:grid-cols-2">
             {([['Before', preview.t1], ['After', preview.t2]] as const).map(([label, item]) => (
               <figure key={label}>

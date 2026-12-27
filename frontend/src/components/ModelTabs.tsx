@@ -5,10 +5,10 @@ import { cx } from './ui'
 /** The two views under "Model Information". */
 export function ModelTabs() {
   return (
-    <nav className="mb-5 inline-flex rounded-xl border border-rule bg-paper p-1" aria-label="Model information">
+    <nav className="mb-8 flex gap-6 border-b border-rule" aria-label="Model information">
       {([['/compare', 'Benchmarks and comparison'], ['/research', 'Architecture and literature']] as const).map(([to, label]) => (
         <NavLink key={to} to={to}
-          className={({ isActive }) => cx('rounded-lg px-4 py-1.5 text-sm', isActive ? 'bg-forest font-semibold text-ivory' : 'text-soft hover:text-ink')}>
+          className={({ isActive }) => cx('nav-link -mb-px py-2.5 text-sm transition-colors duration-200', isActive ? 'font-semibold text-forest' : 'text-muted hover:text-ink')}>
           {label}
         </NavLink>
       ))}

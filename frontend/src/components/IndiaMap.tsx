@@ -14,7 +14,7 @@ export function IndiaMap({ shapes, highlighted }: { shapes: GeoJSON.FeatureColle
       {shapes.features.map((f, i) => {
         const on = highlighted.includes(String(f.properties?.name))
         return (
-          <path key={i} d={path(f.geometry)} fill={on ? 'var(--color-forest)' : 'var(--color-sage)'} stroke={on ? 'var(--color-paper)' : '#8f9a8d'} strokeWidth={on ? 1.6 : 0.8}>
+          <path key={i} className="state-shape" data-on={on || undefined} d={path(f.geometry)} fill={on ? 'var(--color-forest)' : 'var(--color-sage)'} stroke={on ? 'var(--color-paper)' : '#8f9a8d'} strokeWidth={on ? 1.6 : 0.8}>
             <title>{String(f.properties?.name)}{on ? ' · analysed' : ''}</title>
           </path>
         )

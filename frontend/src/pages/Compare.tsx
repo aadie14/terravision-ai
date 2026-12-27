@@ -2,8 +2,9 @@ import { BarChart3, FlaskConical } from 'lucide-react'
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import { BenchmarkSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
-import { Button, Card, EmptyState, ErrorBanner, PageHeader, Spinner, Tag } from '../components/ui'
+import { Button, Card, EmptyState, ErrorBanner, PageHeader, Tag } from '../components/ui'
 import { api } from '../lib/api'
 import { dateTime, MODEL_COLORS, num, params, pct } from '../lib/format'
 import { toApiError, useAsync } from '../lib/hooks'
@@ -12,13 +13,20 @@ import type { BenchmarkModel, CrossDomainResult, SampleRun } from '../lib/types'
 const METRICS = ['precision', 'recall', 'f1', 'iou', 'accuracy'] as const
 const LABELS: Record<(typeof METRICS)[number], string> = { precision: 'Precision', recall: 'Recall', f1: 'F1', iou: 'IoU', accuracy: 'Accuracy' }
 
+const HEADER = (
+  <PageHeader
+    title="Model comparison"
+    description="Transformer versus CNN on identical data. Every number on this page is read from evaluation runs executed on this machine — nothing is hard-coded."
+  />
+)
+
 export function ComparePage() {
   const { notify } = useToast()
   const { data, error, loading, reload } = useAsync(() => api.evaluationSummary(), [])
   const [running, setRunning] = useState(false)
   const [latest, setLatest] = useState<SampleRun | null>(null)
 
-  if (loading && !data) return <Spinner label="Loading evaluation results…" />
+  if (loading && !data) return <>{HEADER}<BenchmarkSkeleton /></>
   if (error || !data) return <ErrorBanner error={error ?? 'No data'} onRetry={reload} title="Evaluation results unavailable" />
 
   const bench = data.benchmark_available ? data.benchmark : null
@@ -38,10 +46,7 @@ export function ComparePage() {
 
   return (
     <>
-      <PageHeader
-        title="Model comparison"
-        description="Transformer versus CNN on identical data. Every number on this page is read from evaluation runs executed on this machine — nothing is hard-coded."
-      />
+      {HEADER}
 
       {bench ? (
         <div className="space-y-8">

@@ -1,6 +1,7 @@
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react'
 
-import { Button, Card, ErrorBanner, Field, inputClass, KeyValue, PageHeader, Spinner } from '../components/ui'
+import { Button, Card, ErrorBanner, Field, inputClass, KeyValue, PageHeader } from '../components/ui'
+import { PanelsSkeleton } from '../components/Skeleton'
 import { api } from '../lib/api'
 import { bytes, dateTime, num } from '../lib/format'
 import { useAsync, usePrefs } from '../lib/hooks'
@@ -25,7 +26,7 @@ export function SettingsPage() {
       <PageHeader title="Settings & system status" description="Backend health, compute device, limits and local display preferences."
         actions={<Button onClick={reload}><RefreshCw className="h-4 w-4" aria-hidden /> Refresh</Button>} />
 
-      {loading && !data ? <Spinner label="Checking backend…" /> : error || !data ? (
+      {loading && !data ? <PanelsSkeleton label="Checking backend…" count={6} /> : error || !data ? (
         <ErrorBanner error={error ?? 'No data'} onRetry={reload} title="Backend unreachable" />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">

@@ -58,6 +58,17 @@ function RectangleDrawer({ active, onDrawn }: { active: boolean; onDrawn: (bbox:
   return null
 }
 
+/** Leaflet focuses the map on mouse down. The page scrolls inside <main>, which Leaflet does not restore, so the page
+ *  jumped in the middle of a drag and distorted the drawn area. */
+function FocusWithoutScroll() {
+  const map = useMap()
+  useEffect(() => {
+    const container = map.getContainer()
+    container.focus = () => HTMLElement.prototype.focus.call(container, { preventScroll: true })
+  }, [map])
+  return null
+}
+
 function FlyTo({ target }: { target: Bounds | BBox | null }) {
   const map = useMap()
   useEffect(() => {
@@ -108,6 +119,7 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
       )}
       {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: '#344b3d', weight: 2, fillOpacity: 0.08 }} />}
       {onDrawn && <RectangleDrawer active={drawing} onDrawn={onDrawn} />}
+      <FocusWithoutScroll />
       <FlyTo target={focus ?? null} />
     </MapContainer>
   )

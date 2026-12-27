@@ -8,9 +8,10 @@ import { GeoMap } from '../components/maps'
 import { Disclosure } from '../components/Disclosure'
 import { LayerViewer } from '../components/LayerViewer'
 import { useMaskOverlay } from '../components/maskOverlay'
+import { ResultSkeleton, TableSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import {
-  Button, Card, cx, EmptyState, ErrorBanner, Field, KeyValue, PageHeader, Spinner, StatCard, StatusBadge, WarningList,
+  Button, Card, cx, EmptyState, ErrorBanner, Field, KeyValue, PageHeader, StatCard, StatusBadge, WarningList,
 } from '../components/ui'
 import { api, artifactUrl, downloadUrl } from '../lib/api'
 import { area, dateTime, modelLabel, num, params, pct, seconds } from '../lib/format'
@@ -22,7 +23,7 @@ export function ResultsIndexPage() {
   return (
     <>
       <PageHeader title="Change detection results" description="Open an analysis to inspect its change mask, overlay, metrics and downloads." />
-      {loading && !data ? <Spinner /> : error && !data ? <ErrorBanner error={error} onRetry={reload} /> : data && data.items.length ? (
+      {loading && !data ? <TableSkeleton label="Loading results…" /> : error && !data ? <ErrorBanner error={error} onRetry={reload} /> : data && data.items.length ? (
         <Card><AnalysisTable items={data.items} /></Card>
       ) : (
         <EmptyState icon={<Layers className="h-8 w-8" />} title="No results yet" action={<Link to="/new"><Button variant="primary">New analysis</Button></Link>}>
@@ -77,7 +78,7 @@ export function ResultsPage() {
       </>
     )
   }
-  if (!detail) return <Spinner label="Loading analysis…" />
+  if (!detail) return <ResultSkeleton />
 
   if (detail.status === 'failed') {
     return (

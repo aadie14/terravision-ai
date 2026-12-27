@@ -1,6 +1,7 @@
 import { ArrowDown, ExternalLink } from 'lucide-react'
 
-import { Card, ErrorBanner, KeyValue, PageHeader, Spinner, Tag } from '../components/ui'
+import { Card, ErrorBanner, KeyValue, PageHeader, Tag } from '../components/ui'
+import { ListBones, SkeletonRegion } from '../components/Skeleton'
 import references from '../data/references.json'
 import { api } from '../lib/api'
 import { dateTime, params, pct } from '../lib/format'
@@ -42,7 +43,7 @@ export function ResearchPage() {
 
         <div className="space-y-4">
           <Card title="Registered models" subtitle="Live from the backend model registry">
-            {loading && !data ? <Spinner /> : error || !data ? <ErrorBanner error={error ?? 'No data'} onRetry={reload} /> : (
+            {loading && !data ? <SkeletonRegion label="Loading models…"><ListBones rows={12} /></SkeletonRegion> : error || !data ? <ErrorBanner error={error ?? 'No data'} onRetry={reload} /> : (
               <div className="space-y-5">
                 {data[0].models.map((m) => <ModelBlock key={m.key} model={m} />)}
               </div>

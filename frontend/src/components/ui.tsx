@@ -64,8 +64,8 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export function Button({ variant = 'secondary', loading, className, children, disabled, ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-forest text-ivory hover:bg-forest-deep font-semibold',
-    secondary: 'bg-paper text-ink hover:border-forest hover:bg-sage/60 border border-rule-strong',
+    primary: 'bg-forest text-ivory enabled:hover:bg-forest-deep font-semibold',
+    secondary: 'bg-paper text-ink enabled:hover:border-forest enabled:hover:bg-sage/60 border border-rule-strong',
     ghost: 'text-soft hover:bg-sage',
     danger: 'bg-bad text-ivory hover:bg-bad/90 font-semibold',
   }
@@ -75,7 +75,8 @@ export function Button({ variant = 'secondary', loading, className, children, di
       {...rest}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition-colors',
+        'group/btn inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition-[color,background-color,border-color,transform] duration-200',
+        'enabled:active:translate-y-px',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         className,
@@ -87,6 +88,7 @@ export function Button({ variant = 'secondary', loading, className, children, di
   )
 }
 
+/** For short waits inside a card. Whole pages use the placeholders in Skeleton.tsx. */
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
   return (
     <div role="status" className="flex items-center justify-center gap-3 py-10 text-sm text-soft">
@@ -116,7 +118,7 @@ export function ErrorBanner({ error, onRetry, title }: { error: ApiError | strin
   const message = typeof error === 'string' ? error : error.message
   const code = typeof error === 'string' ? null : error.code
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm">
+    <div role="alert" className="fade-in flex items-start gap-3 rounded-xl border border-bad/40 bg-[color-mix(in_srgb,var(--color-bad)_8%,var(--color-paper))] px-4 py-3 text-sm">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-bad" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="font-medium text-ink">{title ?? 'Something went wrong'}</p>
@@ -135,7 +137,7 @@ export function ErrorBanner({ error, onRetry, title }: { error: ApiError | strin
 export function WarningList({ warnings }: { warnings: string[] }) {
   if (!warnings.length) return null
   return (
-    <div role="note" className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-soft">
+    <div role="note" className="rounded-xl border border-warn/40 bg-[color-mix(in_srgb,var(--color-warn)_8%,var(--color-paper))] px-4 py-3 text-sm text-soft">
       <div className="mb-1 flex items-center gap-2 font-medium text-warn">
         <AlertTriangle className="h-4 w-4" aria-hidden /> Notes about this analysis
       </div>
@@ -198,7 +200,7 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-forest'
+  'w-full rounded-lg border border-control bg-paper px-3 py-2 text-sm text-ink placeholder:text-subtle transition-colors duration-150 enabled:hover:border-ink focus:border-forest'
 
 export function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
   return (

@@ -26,9 +26,9 @@ export function AnalysisTable({ items, onDelete, deletingId }: {
         </thead>
         <tbody>
           {items.map((item) => (
-            <tr key={item.id} className="border-b border-rule last:border-0 hover:bg-sage/60">
+            <tr key={item.id} className="row-mark border-b border-rule transition-colors duration-150 last:border-0 hover:bg-sage/40">
               <td className="max-w-[320px] px-3 py-2.5">
-                <Link to={`/results/${item.id}`} className="block truncate font-medium text-ink hover:text-forest">
+                <Link to={`/results/${item.id}`} className="block truncate font-medium text-ink decoration-forest/50 underline-offset-4 hover:text-forest hover:underline">
                   {item.name || item.id.slice(0, 8)}
                 </Link>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-subtle">
@@ -53,7 +53,7 @@ export function AnalysisTable({ items, onDelete, deletingId }: {
                     onClick={() => onDelete(item)}
                     disabled={deletingId === item.id}
                     aria-label={`Delete analysis ${item.name || item.id.slice(0, 8)}`}
-                    className="rounded p-1.5 text-muted hover:bg-bad/15 hover:text-bad disabled:opacity-40"
+                    className="rounded p-1.5 text-muted transition-colors hover:bg-bad/15 hover:text-bad disabled:opacity-40"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>

@@ -150,9 +150,11 @@ test('07 satellite map: live Sentinel-2 search (online only)', async ({ page, re
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.53, box.y + box.height * 0.49, { steps: 8 })
   await page.mouse.up()
-  await expect(page.getByText(/^AOI /)).toBeVisible()
+  // the area must match the drag (8% x 7% of the map), i.e. the page did not scroll under the pointer
+  const [, width, height] = (await page.getByText(/^AOI /).innerText()).match(/AOI ([\d.]+) × ([\d.]+) km/)!.map(Number)
+  expect(width / height).toBeCloseTo((box.width * 0.08) / (box.height * 0.07), 0)
   await page.getByRole('button', { name: /find candidate scenes/i }).click()
-  await expect(page.getByText('Candidate scenes')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('radiogroup', { name: /earlier/ }).getByRole('radio').first()).toBeVisible({ timeout: 60_000 })
   await page.waitForTimeout(1500)
   await page.screenshot({ path: shot('18_satellite_map_candidates'), fullPage: true })
 })

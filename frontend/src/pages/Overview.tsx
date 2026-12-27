@@ -4,11 +4,27 @@ import { Link } from 'react-router-dom'
 import { AnalysisTable } from '../components/AnalysisTable'
 import { Disclosure } from '../components/Disclosure'
 import { IndiaMap } from '../components/IndiaMap'
-import { Button, Card, EmptyState, ErrorBanner, Spinner, StatCard } from '../components/ui'
+import { Bone, DashboardSkeleton } from '../components/Skeleton'
+import { Button, Card, EmptyState, ErrorBanner, StatCard } from '../components/ui'
 import { api, artifactUrl } from '../lib/api'
 import { dateTime, MODEL_COLORS, num, pct } from '../lib/format'
 import type { AnalysisSummary } from '../lib/types'
 import { useAsync } from '../lib/hooks'
+
+/** Set straight on the page, so the contour lines behind it stay visible. */
+function Hero() {
+  return (
+    <section className="mb-12 max-w-3xl pt-4 sm:pt-8">
+      <p className="eyebrow">Geospatial intelligence · India</p>
+      <h1 className="mt-4 text-balance font-serif text-4xl font-medium leading-[1.08] tracking-tight text-ink sm:text-6xl">See what changed on the ground, district by district.</h1>
+      <p className="mt-5 max-w-2xl text-[1.0625rem] leading-relaxed text-soft">Compare two Sentinel-2 or uploaded images of the same place. TerraVision marks predicted change, measures it and names the location from the image coordinates.</p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/new"><Button variant="primary" className="px-5 py-2.5"><PlusCircle className="h-4 w-4" aria-hidden /> New analysis</Button></Link>
+        <Link to="/history"><Button className="px-5 py-2.5">Open history <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden /></Button></Link>
+      </div>
+    </section>
+  )
+}
 
 export function OverviewPage() {
   const { data, error, loading, reload } = useAsync(
@@ -19,7 +35,7 @@ export function OverviewPage() {
 
   const geo = useAsync(() => api.boundaries().catch(() => null), [])
 
-  if (loading && !data) return <Spinner label="Loading dashboard…" />
+  if (loading && !data) return <><Hero /><DashboardSkeleton /></>
   if (error && !data) return <ErrorBanner error={error} onRetry={reload} title="Dashboard unavailable" />
   if (!data) return null
   const [stats, models, system, recent] = data
@@ -28,17 +44,7 @@ export function OverviewPage() {
 
   return (
     <>
-      <section className="surface relative mb-5 overflow-hidden px-6 py-8 sm:px-10">
-        <div className="relative z-10 max-w-2xl">
-          <p className="eyebrow">Geospatial intelligence · India</p>
-          <h1 className="mt-3 font-serif text-5xl font-medium leading-[1.1] tracking-tight text-ink">See what changed on the ground, district by district.</h1>
-          <p className="mt-3 text-soft">Compare two Sentinel-2 or uploaded images of the same place. TerraVision marks predicted change, measures it and names the location from the image coordinates.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/new"><Button variant="primary" className="px-5 py-2.5"><PlusCircle className="h-4 w-4" aria-hidden /> New analysis</Button></Link>
-            <Link to="/history"><Button className="px-5 py-2.5">Open history <ArrowRight className="h-4 w-4" aria-hidden /></Button></Link>
-          </div>
-        </div>
-      </section>
+      <Hero />
       {error && <div className="mb-4"><ErrorBanner error={error} onRetry={reload} title="Live refresh failed — showing last known data" /></div>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -56,7 +62,8 @@ export function OverviewPage() {
 
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="Indian geographic coverage" subtitle={stats.states_covered?.length ? 'Highlighted: states with a completed analysis' : 'States light up once analysed'}>
-          {geo.data?.features ? <IndiaMap shapes={geo.data} highlighted={stats.states_covered ?? []} /> : <p className="py-16 text-center text-sm text-subtle">Boundary map unavailable.</p>}
+          {geo.data?.features ? <IndiaMap shapes={geo.data} highlighted={stats.states_covered ?? []} />
+            : geo.loading ? <Bone className="h-[26rem] w-full" /> : <p className="py-16 text-center text-sm text-subtle">Boundary map unavailable.</p>}
         </Card>
         <LatestAnalysis item={recent.items.find((a) => a.status === 'completed')} />
       </div>

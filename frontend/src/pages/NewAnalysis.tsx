@@ -7,14 +7,19 @@ import { LocationFields, NO_LOCATION } from '../components/LocationFields'
 import { PairCheck } from '../components/PairCheck'
 import { SatellitePanel } from './MapPage'
 import { ModelSelect } from '../components/ModelSelect'
+import { WorkspaceSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
-import { Button, Card, cx, EmptyState, ErrorBanner, Field, PageHeader, Spinner, Tag } from '../components/ui'
+import { Button, Card, cx, EmptyState, ErrorBanner, Field, PageHeader, Tag } from '../components/ui'
 import { api, ApiError, sampleUrl } from '../lib/api'
 import { DOMAIN_SHORT } from '../lib/format'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { Sample } from '../lib/types'
 
 type Mode = 'satellite' | 'upload' | 'sample'
+
+const HEADER = (
+  <PageHeader title="New analysis" description="Choose where the imagery comes from, check the pair, then run change detection." />
+)
 
 export function NewAnalysisPage() {
   const navigate = useNavigate()
@@ -53,7 +58,7 @@ export function NewAnalysisPage() {
     setThreshold(ckpt?.threshold ?? data[1].inference.default_threshold)
   }, [model, data])
 
-  if (loading && !data) return <Spinner label="Loading models and samples…" />
+  if (loading && !data) return <>{HEADER}<WorkspaceSkeleton label="Loading models and samples…" tabs /></>
   if (error || !data) return <ErrorBanner error={error ?? 'No data'} onRetry={reload} title="Cannot prepare a new analysis" />
   const [models, config, samples] = data
   const anyModel = models.models.some((m) => m.available)
@@ -88,10 +93,7 @@ export function NewAnalysisPage() {
 
   return (
     <>
-      <PageHeader
-        title="New analysis"
-        description="Choose where the imagery comes from, check the pair, then run change detection."
-      />
+      {HEADER}
 
       <div className="mb-5 grid gap-3 md:grid-cols-3" role="tablist" aria-label="Input mode">
         {([
@@ -100,8 +102,8 @@ export function NewAnalysisPage() {
           ['sample', 'Bundled samples', 'Ready-made pairs, some with ground truth', Images],
         ] as const).map(([key, label, hint, Icon]) => (
           <button key={key} type="button" role="tab" aria-selected={mode === key} aria-label={label} onClick={() => setMode(key)}
-            className={cx('surface flex items-center gap-4 p-4 text-left transition-colors', mode === key ? '!border-forest ring-1 ring-forest' : 'hover:!border-forest')}>
-            <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl', mode === key ? 'bg-forest text-ivory' : 'bg-sage text-soft')}>
+            className={cx('surface group flex items-center gap-4 p-4 text-left transition-colors duration-200', mode === key ? '!border-forest ring-1 ring-forest' : 'hover:!border-forest')}>
+            <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200', mode === key ? 'bg-forest text-ivory' : 'bg-sage text-soft group-hover:text-forest')}>
               <Icon className="h-5 w-5" aria-hidden />
             </span>
             <span>
@@ -112,8 +114,8 @@ export function NewAnalysisPage() {
         ))}
       </div>
 
-      {mode === 'satellite' ? <SatellitePanel /> : (
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      {mode === 'satellite' ? <div className="fade-in"><SatellitePanel /></div> : (
+      <div key={mode} className="fade-in grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           {mode === 'upload' ? (
             <Card title="Image pair" subtitle={`PNG, JPEG or GeoTIFF · ${config.upload.min_image_side}–${config.upload.max_image_side}px per side · up to ${config.upload.max_file_mb} MB each`}>
