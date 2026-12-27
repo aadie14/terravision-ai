@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { bboxSizeKm, GeoMap } from '../components/maps'
+import { PairStage } from '../components/PairStage'
 import { WorkspaceSkeleton } from '../components/Skeleton'
-import { useTintedOverlay } from '../components/maskOverlay'
+import { Steps } from '../components/Steps'
+import { CHANGE_RGB, useTintedOverlay } from '../components/maskOverlay'
 import { useToast } from '../components/Toasts'
 import { Disclosure } from '../components/Disclosure'
 import { Button, Card, cx, ErrorBanner, Field, inputClass, Tag, WarningList } from '../components/ui'
 import { api, ApiError, artifactUrl } from '../lib/api'
-import { dateTime, modelLabel } from '../lib/format'
+import { dateTime, day, modelLabel } from '../lib/format'
 import { markStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { AnalysisSummary, BBox, Bounds, GeocodeResult, Scene, ScenePreview } from '../lib/types'
@@ -141,7 +143,6 @@ export function SatellitePanel() {
     setError(null)
     try {
       const created = await api.retrieveScenes(request())
-      notify('success', 'Imagery retrieved — running change detection.')
       markStarted(created.id)
       navigate(`/results/${created.id}`)
     } catch (err) {
@@ -171,11 +172,18 @@ export function SatellitePanel() {
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="space-y-4">
-          <Card title="1 · Location" subtitle="Choose a state or district, search a place, then draw the area to analyse">
+      <Steps steps={[
+        { label: 'Area', done: Boolean(aoi) && !sizeProblem },
+        { label: 'Dates', done: Boolean(candidates) },
+        { label: 'Scenes', done: Boolean(pick.t1 && pick.t2) },
+        { label: 'Check and run', done: false },
+      ]} />
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-5">
+          <Card title="Area" subtitle="Choose a state or district, search a place, then draw the area to analyse">
+            <div className="mb-3 flex flex-wrap gap-2">
             {regionList.length > 0 && (
-              <div className="mb-3 grid gap-2 sm:grid-cols-2">
+              <div className="grid min-w-0 flex-[1_1_20rem] gap-2 sm:grid-cols-2">
                 <select aria-label="State or Union Territory" className={inputClass} value={stateName}
                   onChange={(e) => {
                     setStateName(e.target.value)
@@ -197,16 +205,17 @@ export function SatellitePanel() {
                 </select>
               </div>
             )}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <form className="flex min-w-[220px] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void geocode() }}>
-                <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Search a place, e.g. Yelahanka, Bengaluru"
+            <div className="flex min-w-0 flex-[1_1_26rem] flex-wrap items-center gap-2">
+              <form className="flex min-w-[200px] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void geocode() }}>
+                <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Search a place"
                   aria-label="Search a place" className={inputClass} />
-                <Button type="submit" loading={geocoding} disabled={place.trim().length < 2}><Search className="h-4 w-4" aria-hidden /> Search</Button>
+                <Button type="submit" aria-label="Search" className="px-3" loading={geocoding} disabled={place.trim().length < 2}><Search className="h-4 w-4" aria-hidden /></Button>
               </form>
               <Button variant={drawing ? 'primary' : 'secondary'} onClick={() => setDrawing((d) => !d)} aria-pressed={drawing}>
                 <SquareDashed className="h-4 w-4" aria-hidden /> {drawing ? 'Drag on the map…' : 'Draw area'}
               </Button>
               {aoi && <Button variant="ghost" onClick={() => { setAoi(null); setCandidates(null) }}><Eraser className="h-4 w-4" aria-hidden /> Clear</Button>}
+            </div>
             </div>
             {places && places.length > 0 && (
               <ul className="mb-3 divide-y divide-rule rounded-lg border border-rule text-sm">
@@ -220,21 +229,22 @@ export function SatellitePanel() {
                 ))}
               </ul>
             )}
-            <GeoMap aoi={aoi} drawing={drawing} focus={focus} boundary={boundary}
+            <GeoMap aoi={aoi} drawing={drawing} focus={focus} boundary={boundary} boundaryLabel={picked ? 'District boundary' : stateName ? 'State boundary' : 'State boundaries'}
+              legend={shown ? [{ label: 'Predicted change', color: `rgb(${CHANGE_RGB.join(' ')})`, kind: 'fill' }, { label: 'Later image', kind: 'image' }] : []}
               onDrawn={(bbox) => { setAoi(bbox); setDrawing(false); setCandidates(null) }}
               overlays={shown ? [
                 { key: `t2-${shown.id}`, url: artifactUrl(shown.id, 'map_t2'), bounds: shown.bounds, opacity: 1 },
-                ...(change.overlay ? [{ key: change.overlay, url: change.overlay, bounds: shown.bounds, opacity: 0.75 }] : []),
+                ...(change.overlay ? [{ key: change.overlay, url: change.overlay, bounds: shown.bounds, opacity: 0.8 }] : []),
               ] : []} />
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-              <span>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-soft">
+              <span className="tabular">
                 {aoi && size
                   ? `AOI ${size.width.toFixed(2)} × ${size.height.toFixed(2)} km · W ${aoi.west.toFixed(4)} S ${aoi.south.toFixed(4)} E ${aoi.east.toFixed(4)} N ${aoi.north.toFixed(4)}`
                   : 'No area selected — choose “Draw area” and drag a rectangle.'}
               </span>
               {sizeProblem && <span className="text-bad" role="alert">{sizeProblem}</span>}
             </div>
-            <p className="mt-1 text-[11px] text-subtle">Basemap tiles are for navigation only; analysis always uses retrieved, georeferenced scenes.</p>
+            <p className="mt-1 text-xs text-subtle">Basemap tiles are for navigation only; analysis always uses retrieved, georeferenced scenes.</p>
           </Card>
 
           <Disclosure title="Show earlier results on this map">
@@ -258,8 +268,8 @@ export function SatellitePanel() {
           </Disclosure>
         </div>
 
-        <div className="space-y-4">
-          <Card title="2 · Dates and imagery" subtitle="Sentinel-2 Level-2A, 10 m">
+        <div className="space-y-5">
+          <Card title="Dates and imagery" subtitle="Sentinel-2 Level-2A, 10 m">
             <div className="space-y-4">
               <Field label="Imagery provider" htmlFor="provider" hint={activeProvider?.description}>
                 <select id="provider" value={provider} onChange={(e) => { setProvider(e.target.value); setCandidates(null) }} className={inputClass}>
@@ -288,7 +298,7 @@ export function SatellitePanel() {
           {error && <ErrorBanner error={error} title="Satellite request failed" />}
 
           {candidates && (
-            <Card className="settle-in" title="Candidate scenes" subtitle="3 · Pick one scene per period · cloud cover is for the whole scene">
+            <Card className="settle-in" title="Candidate scenes" subtitle="Pick one scene per period · cloud cover is for the whole scene">
               <SceneList title="T1 · earlier" scenes={candidates.t1} selected={pick.t1} onSelect={(id) => setPick((p) => ({ ...p, t1: id }))} />
               <div className="my-4 border-t border-rule" />
               <SceneList title="T2 · later" scenes={candidates.t2} selected={pick.t2} onSelect={(id) => setPick((p) => ({ ...p, t2: id }))} />
@@ -306,16 +316,16 @@ export function SatellitePanel() {
 
       {preview && (
         <div ref={checkCard}>
-        <Card className="settle-in mt-4" title="4 · Check the pair" subtitle={`${preview.width} × ${preview.height} px at 10 m, aligned on one grid`}>
-          <div className="grid gap-4 md:grid-cols-2">
-            {([['Before', preview.t1], ['After', preview.t2]] as const).map(([label, item]) => (
-              <figure key={label}>
-                <img src={item.preview} alt={`${label} scene`} className="pixelated w-full rounded-2xl border border-rule" />
-                <figcaption className="mt-2 text-sm text-soft">
-                  {label} · {String(item.acquired).slice(0, 10)} · cloud {item.cloud_cover != null ? `${item.cloud_cover.toFixed(1)}%` : 'n/a'}
-                  <span className="block truncate font-mono text-[11px] text-subtle">{item.scene_id}</span>
-                </figcaption>
-              </figure>
+        <Card className="settle-in mt-5" title="Check the pair" subtitle={`${preview.width} × ${preview.height} px at 10 m, aligned on one grid`}>
+          <PairStage pixelated
+            before={{ src: preview.t1.preview, alt: 'Before scene', label: 'T1 · before', detail: day(String(preview.t1.acquired)) }}
+            after={{ src: preview.t2.preview, alt: 'After scene', label: 'T2 · after', detail: day(String(preview.t2.acquired)) }} />
+          <div className="mt-2.5 grid gap-1 sm:grid-cols-2">
+            {[preview.t1, preview.t2].map((item) => (
+              <p key={item.scene_id} className="min-w-0 text-xs text-soft">
+                Cloud {item.cloud_cover != null ? `${item.cloud_cover.toFixed(1)}%` : 'n/a'}
+                <span className="block truncate font-mono text-[11px] text-subtle">{item.scene_id}</span>
+              </p>
             ))}
           </div>
           {preview.location && (

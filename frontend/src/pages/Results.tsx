@@ -18,11 +18,17 @@ import { api, artifactUrl, downloadUrl } from '../lib/api'
 import { area, dateTime, modelLabel, num, params, pct, seconds } from '../lib/format'
 import { markStarted, prefersReducedMotion, takeStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
-import type { AnalysisDetail, AnalysisResults, Metrics, ModelInfo } from '../lib/types'
+import type { AnalysisDetail, AnalysisResults, Bounds, Metrics, ModelInfo } from '../lib/types'
 
 const CHANGE = `rgb(${CHANGE_RGB.join(' ')})`
 const FAST_POLL_MS = 250
 const FAST_POLLS = 40
+
+const centre = (b: Bounds) => {
+  const lat = (b.south + b.north) / 2
+  const lon = (b.west + b.east) / 2
+  return `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`
+}
 
 /** Keep the whole image in view next to the figures, whatever its proportions. */
 const frame = (width: number | null, height: number | null) =>
@@ -156,6 +162,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
   const [showOverlay, setShowOverlay] = useState(true)
   const [intro, setIntro] = useState(() => fresh && !prefersReducedMotion()) // the one-time reveal; any interaction ends it
   const models = useAsync(() => api.models(), [])
+  const boundaries = useAsync(() => (view === 'map' ? api.boundaries() : Promise.resolve(null)), [view === 'map'])
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const { analysis, results } = data
@@ -297,13 +304,26 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
               <GeoMap
                 focus={results.geospatial.map_overlay_bounds}
                 polygons={showOverlay ? polygons.data : null}
-                height={480}
+                boundary={boundaries.data}
+                boundaryLabel="State boundaries"
+                legend={[
+                  ...(showOverlay ? [{ label: 'Predicted change', color: CHANGE, kind: 'fill' as const }] : []),
+                  ...(has('map_t2') ? [{ label: 'Later image', kind: 'image' as const }] : []),
+                ]}
                 overlays={[
                   ...(has('map_t2') ? [{ key: 't2', url: input('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
                   ...(showOverlay && mapOverlay ? [{ key: mapOverlay, url: mapOverlay, bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
                 ]}
               />
-              <p className="mt-2 text-xs text-subtle">
+              <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 lg:grid-cols-4">
+                {([
+                  ['Centre', centre(results.geospatial.bounds_wgs84)],
+                  ['Footprint', `${results.geospatial.footprint_area_km2.toFixed(2)} km²`],
+                  ['Changed', `${(results.geospatial.changed_area_m2 / 1e6).toFixed(2)} km²`],
+                  ['Projection', results.geospatial.crs],
+                ] as const).map(([k, v]) => <div key={k}><dt className="eyebrow">{k}</dt><dd className="tabular mt-1 text-sm text-ink">{v}</dd></div>)}
+              </dl>
+              <p className="mt-3 text-xs text-subtle">
                 Imagery and mask are reprojected from {results.geospatial.crs} to Web Mercator for display. The basemap is for orientation only.
               </p>
             </>
@@ -320,7 +340,7 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
         <StatCard label="Detected regions" value={num(stats.region_count)}
           hint={results.min_region_pixels ? `regions under ${results.min_region_pixels} px removed` : 'connected areas of change'} />
         <StatCard label="Mean probability" meter={stats.mean_probability_in_change} value={pct(stats.mean_probability_in_change, 1)} hint="inside predicted change; not calibrated" />
-        <StatCard label="Location" value={<span className="text-base">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
+        <StatCard label="Location" value={<span className="block text-xl leading-snug">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
           hint={results.location ? (results.location.primary_state ? `${results.location.primary_state} · from image coordinates` : 'outside the bundled boundaries') : analysis.inputs.location?.state ? `${analysis.inputs.location.state} · declared by user` : 'no georeferencing'} />
       {results.metrics && (
         <>

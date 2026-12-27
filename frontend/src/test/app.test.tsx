@@ -84,6 +84,14 @@ describe('components', () => {
     await userEvent.click(radios[1])
     expect(chosen).toEqual([])
   })
+  it('ModelSelect keeps models for other imagery one click away', async () => {
+    const models = fixtures.models.models.map((m, i) => ({ ...m, available: true, domain: i ? 'sentinel2' : 'vhr' }))
+    render(<ModelSelect models={models as never} value="swin_siamese" imagery="vhr" onChange={() => undefined} />)
+    expect(screen.getAllByRole('radio')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Show 1 model for other imagery' }))
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    expect(screen.getByText('Trained on other imagery than this pair')).toBeInTheDocument()
+  })
   it('CompareSlider moves the reveal position', () => {
     render(<CompareSlider before="/a.png" after="/b.png" />)
     const slider = screen.getByLabelText('Before / after comparison position')
@@ -248,6 +256,18 @@ describe('upload workflow', () => {
     expect(await screen.findByText('The analysis could not be started')).toBeInTheDocument()
     expect(screen.getAllByText('T1 is 96x96px but T2 is 128x96px.').length).toBeGreaterThan(0)
     expect(screen.getByText('IMAGE_DIMENSION_MISMATCH')).toBeInTheDocument()
+  })
+
+  it('opens on a bundled pair that is ready to run, and leaves no queued message behind', async () => {
+    mockApi({ ...routes, 'POST /api/analyses': { status: 202, body: fixtures.analysis() } })
+    renderApp('/new')
+    const run = await screen.findByRole('button', { name: /run change detection/i })
+    await waitFor(() => expect(run).toBeEnabled())
+    expect(screen.getByRole('tab', { name: 'Bundled samples' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: /LEVIR sample/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(run)
+    await screen.findByRole('heading', { name: 'Demo pair' })
+    expect(screen.queryByText(/analysis queued/i)).not.toBeInTheDocument()
   })
 
   it('starts an analysis from a bundled sample', async () => {

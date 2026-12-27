@@ -325,3 +325,84 @@ body {
 .arrive .meter > span {
   animation: grow-x 900ms var(--ease-settle) 300ms backwards;
 }
+
+/* ---- New Analysis and map ---- */
+
+.source-tab {
+  border-bottom: 2px solid transparent;
+}
+.source-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-forest);
+}
+@media (width < 40rem) {
+  .source-tab {
+    border-bottom: 0;
+    border-left: 2px solid transparent;
+  }
+  .source-tab[aria-selected='true'] {
+    border-left-color: var(--color-forest);
+  }
+}
+
+/* The same ground position in both dates */
+.crosshair {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+.pair-stage[data-tracking] .crosshair {
+  opacity: 1;
+}
+.crosshair::before,
+.crosshair::after {
+  content: '';
+  position: absolute;
+  background: rgb(251 250 246 / 0.8);
+  box-shadow: 0 0 0 0.5px rgb(29 35 31 / 0.5);
+}
+.crosshair::before {
+  left: var(--x);
+  width: 1px;
+  height: 100%;
+}
+.crosshair::after {
+  top: var(--y);
+  width: 100%;
+  height: 1px;
+}
+
+/* Only the background map is muted; satellite imagery sits in another pane and keeps its true colours */
+.basemap {
+  filter: saturate(0.3) sepia(0.12) contrast(0.9) brightness(1.05);
+}
+.map-chip,
+.leaflet-control-scale-line {
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  background: rgb(251 250 246 / 0.94);
+  color: var(--color-ink);
+}
+.leaflet-control-scale-line {
+  border-top: 0;
+  border-radius: 0;
+  text-shadow: none;
+}
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+.leaflet-touch .leaflet-bar a {
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+}
+.leaflet-bar a:hover {
+  background: var(--color-sage) !important;
+}
+.leaflet-top.leaflet-left .leaflet-control {
+  margin: 12px 0 0 12px;
+}

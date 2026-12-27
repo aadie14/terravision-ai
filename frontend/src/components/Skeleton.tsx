@@ -74,14 +74,16 @@ export function DashboardSkeleton() {
 }
 
 /** Wide working area with a side column: New Analysis and the satellite panel. */
-export function WorkspaceSkeleton({ label, tabs = false }: { label: string; tabs?: boolean }) {
+export function WorkspaceSkeleton({ label, tabs = false, pair = false }: { label: string; tabs?: boolean; pair?: boolean }) {
   return (
     <SkeletonRegion label={label}>
-      {tabs && <div className="mb-5 grid gap-3 md:grid-cols-3">{range(3).map((i) => <div key={i} className="surface p-4"><Bone className="h-11 w-3/4" delay={i} /></div>)}</div>}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      {tabs && <div className="surface mb-6 grid sm:grid-cols-3">{range(3).map((i) => <div key={i} className="px-5 py-3.5"><Bone className="h-9 w-3/4" delay={i} /></div>)}</div>}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel>
-          <div className="mb-3 grid gap-2 sm:grid-cols-2"><Bone className="h-9" delay={1} /><Bone className="h-9" delay={1} /></div>
-          <Bone className="h-[32.5rem] w-full" delay={2} />
+          {pair
+            ? <div className="grid gap-1 sm:grid-cols-2"><Bone className="aspect-[6/5]" delay={1} /><Bone className="aspect-[6/5]" delay={2} /></div>
+            : <><div className="mb-3 grid gap-2 sm:grid-cols-2"><Bone className="h-9" delay={1} /><Bone className="h-9" delay={1} /></div>
+              <Bone className="h-[32.5rem] w-full" delay={2} /></>}
         </Panel>
         <Panel>
           <div className="space-y-5">{range(5).map((i) => <div key={i}><Bone className="h-3 w-28" delay={i + 1} /><Bone className="mt-2 h-9 w-full" delay={i + 1} /></div>)}</div>

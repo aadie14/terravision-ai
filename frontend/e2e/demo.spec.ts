@@ -228,3 +228,20 @@ test('10 the reveal plays once for a new result and never again', async ({ page 
   await expect(page.getByTestId('stat-Changed pixels')).toBeVisible()
   await expect(skip).toHaveCount(0)
 })
+
+test('11 the bundled Bengaluru pair runs offline straight from New Analysis', async ({ page, baseURL }) => {
+  const host = new URL(baseURL!).host
+  await page.route((url) => url.protocol.startsWith('http') && url.host !== host, (route) => route.abort())
+  await page.setViewportSize({ width: 1536, height: 730 }) // a laptop browser window
+  await page.goto('/new')
+  await expect(page.getByRole('button', { name: /north Bengaluru/ })).toHaveAttribute('aria-pressed', 'true')
+  const run = page.getByRole('button', { name: /run change detection/i })
+  await expect(run).toBeInViewport({ ratio: 1 }) // reachable without scrolling
+  await run.click()
+  await expect(page.getByTestId('stat-Changed pixels')).toContainText('%', { timeout: 90_000 })
+  await expect(page.getByText(/analysis queued/i)).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Map' }).click()
+  await expect(page.getByRole('list', { name: 'Map legend' })).toContainText('Predicted change')
+  await expect(page.getByText(/Background map unavailable offline/)).toBeVisible()
+  await expect(page.locator('.leaflet-image-layer')).toHaveCount(2) // later image and change overlay
+})

@@ -14,6 +14,9 @@ export interface FileDropProps {
   accept: string[]
   maxMb: number
   optional?: boolean
+  compact?: boolean
+  /** Preview made by the server's image check. Browsers cannot draw GeoTIFFs themselves. */
+  checkedPreview?: string
 }
 
 /** Client-side pre-check; the server re-validates everything (type, integrity, size). */
@@ -26,7 +29,7 @@ export function validateFile(file: File, accept: string[], maxMb: number): strin
   return null
 }
 
-export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional }: FileDropProps) {
+export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional, compact, checkedPreview }: FileDropProps) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -42,6 +45,8 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [file])
+
+  const image = file ? (preview ?? checkedPreview ?? null) : null
 
   const accept_ = (candidate: File | undefined) => {
     if (!candidate) return
@@ -83,8 +88,9 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
           accept_(e.dataTransfer.files[0])
         }}
         className={cx(
-          'relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center transition-colors',
-          dragging ? 'border-forest bg-sage' : error ? 'border-bad/60 bg-bad/5' : 'border-control bg-paper hover:border-forest',
+          'relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border text-center transition-colors',
+          compact ? 'aspect-[16/9]' : 'aspect-[6/5]', image ? 'bg-well' : 'border-dashed',
+          dragging ? 'border-forest bg-sage' : error ? 'border-bad/60 bg-bad/5' : image ? 'border-well' : 'border-control bg-ivory hover:border-forest hover:bg-sage/50',
         )}
         onClick={() => inputRef.current?.click()}
       >
@@ -96,13 +102,13 @@ export function FileDrop({ label, hint, file, onChange, accept, maxMb, optional 
           className="sr-only"
           onChange={(e) => accept_(e.target.files?.[0])}
         />
-        {preview ? (
-          <img src={preview} alt={`${label} preview`} className="h-full w-full object-cover" />
+        {image ? (
+          <img src={image} alt={`${label} preview`} className="fade-in h-full w-full object-contain" />
         ) : file ? (
           <div className="px-4">
             <ImagePlus className="mx-auto h-7 w-7 text-forest" aria-hidden />
             <p className="mt-2 text-sm font-medium text-ink">GeoTIFF selected</p>
-            <p className="text-xs text-muted">Preview is generated after upload.</p>
+            <p className="text-xs text-muted">The preview appears once both images are checked.</p>
           </div>
         ) : (
           <div className="px-4">

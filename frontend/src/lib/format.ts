@@ -69,3 +69,9 @@ export const MODEL_COLORS: Record<string, string> = {
 }
 
 export const DOMAIN_SHORT: Record<string, string> = { vhr: 'LEVIR-CD · 0.5 m', sentinel2: 'Sentinel-2 · 10 m' }
+
+/** A calendar date such as 2019-03-15, without shifting it through the local time zone. */
+export function day(iso: string): string {
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
