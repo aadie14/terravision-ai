@@ -23,7 +23,7 @@
     "approach": "Introduces the Onera Satellite Change Detection (OSCD) dataset of registered Sentinel-2 multispectral image pairs with urban-change labels, and patch-based early-fusion and Siamese CNN classifiers.",
     "strength": "First openly available, georeferenced, multispectral benchmark for urban change with a fixed train/test city split.",
     "limitation": "Small dataset (24 city pairs) at 10-60 m resolution with coarse, noisy labels; patch-wise classification rather than dense prediction.",
-    "relevance": "OSCD is the secondary dataset planned for Phase 2 and the reference point for the Sentinel-2 resolution domain gap observed in Phase 1."
+    "relevance": "Fine-tunes and tests this project's Sentinel-2 models, and is the reference point for the resolution gap between LEVIR-CD and Sentinel-2 imagery."
   },
   {
     "id": "chen2020stanet",

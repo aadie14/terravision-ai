@@ -372,7 +372,16 @@ export interface CrossDomainResult {
   num_images: number
 }
 
+/** Present for datasets that are scored on whole images. */
+export interface CityResult {
+  city: string
+  f1: number | null
+  iou: number | null
+  changed_fraction_truth: number
+}
+
 export interface BenchmarkModel extends Benchmark {
+  per_city?: CityResult[]
   model: string
   display_name: string
   family: string

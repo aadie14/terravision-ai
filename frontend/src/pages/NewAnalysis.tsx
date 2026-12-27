@@ -13,15 +13,13 @@ import { Steps } from '../components/Steps'
 import { useToast } from '../components/Toasts'
 import { Button, Card, cx, EmptyState, ErrorBanner, Field, inputClass, PageHeader, Tag } from '../components/ui'
 import { api, ApiError, sampleUrl } from '../lib/api'
-import { day, DOMAIN_SHORT, modelLabel } from '../lib/format'
+import { day, DOMAIN_SHORT, FIRST_SAMPLE, modelLabel } from '../lib/format'
 import { markStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { ModelInfo, Sample } from '../lib/types'
 
 type Mode = 'satellite' | 'upload' | 'sample'
 
-/** Works offline, shows Indian imagery and runs in about a second, so it is ready to go when the page opens. */
-const FIRST_SAMPLE = 'sentinel2-bengaluru-north'
 const firstSample = (samples: Sample[]) => samples.find((s) => s.id === FIRST_SAMPLE) ?? samples[0]
 
 /** The model trained for this kind of imagery, from the family the user prefers when there is one. */

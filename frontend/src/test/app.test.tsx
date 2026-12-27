@@ -176,6 +176,32 @@ describe('navigation and pages', () => {
     expect(screen.getByTestId('stat-Mean changed share')).toHaveTextContent('n/a')
   })
 
+  it('offers the bundled pair on an empty dashboard without presenting it as a result', async () => {
+    mockApi({ ...base, 'GET /api/analyses/stats': { body: fixtures.emptyStats }, 'GET /api/analyses': { body: { items: [], total: 0, limit: 8, offset: 0 } } })
+    renderApp('/')
+    expect(await screen.findByRole('link', { name: 'Open the bundled image pair' })).toHaveAttribute('href', '/new')
+    expect(screen.queryByRole('link', { name: 'Open the latest analysis' })).not.toBeInTheDocument()
+  })
+
+  it('shows benchmark figures exactly as stored, with each model at its own threshold', async () => {
+    const model = (key: string, family: string, f1: number, threshold: number, city: number) => ({
+      model: key, display_name: key, family, architecture: '', parameters: 1e6, checkpoint: 'c.pt', dataset: 'OSCD', num_images: 1, num_patches: null, threshold,
+      precision: 0.5, recall: 0.25, f1, iou: 0.2, accuracy: 0.9, latency_ms_median: 5, peak_gpu_mb: null, gpu_name: 'Bench GPU', device: 'cuda',
+      confusion_matrix: { matrix: [[90, 10], [30, 10]] }, per_city: [{ city: 'milano', f1: city, iou: 0.1, changed_fraction_truth: 0.008 }],
+    })
+    mockApi({ ...base, 'GET /api/evaluation/summary': { body: { benchmark_available: true, figures: {}, sample_runs: [], benchmark: {
+      generated_utc: '2026-11-11T16:17:51Z', note: '', cross_domain: [], models: [],
+      datasets: { OSCD: { split: 'test', evaluation: 'whole images', models: [model('cnn_s2', 'cnn', 0.4, 0.05, 0.147), model('swin_s2', 'transformer', 0.47, 0.2, 0.474)] } },
+    } } } })
+    renderApp('/compare')
+    expect(await screen.findByText(/leads by 7.0 points of F1/)).toBeInTheDocument()
+    expect(screen.getByText(/each model at its validation-selected threshold/)).toBeInTheDocument()
+    const row = screen.getByRole('rowheader', { name: 'Milan' }).closest('tr')!
+    expect(row).toHaveTextContent('47.4%')
+    expect(row).toHaveTextContent('14.7%')
+    expect(screen.getAllByText('75.0%')).toHaveLength(2) // 30 of 40 changed pixels missed
+  })
+
   it('shows an error state with retry when the backend is down', async () => {
     mockApi({ 'GET /': { status: 500, body: null } })
     renderApp('/')

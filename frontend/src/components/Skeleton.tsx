@@ -65,7 +65,7 @@ export function DashboardSkeleton() {
   return (
     <SkeletonRegion label="Loading dashboard…">
       <StatBones />
-      <div className="mt-5 grid gap-4 xl:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {[0, 1].map((i) => <Panel key={i}><Bone className="h-[26rem] w-full" delay={i + 2} /></Panel>)}
       </div>
       <Panel className="mt-5"><TableBones rows={4} /></Panel>

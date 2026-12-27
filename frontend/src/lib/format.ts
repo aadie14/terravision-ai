@@ -68,6 +68,9 @@ export const MODEL_COLORS: Record<string, string> = {
   fc_siam_diff_s2: FAMILY_COLORS.cnn,
 }
 
+/** The bundled pair shown first: Indian imagery, works offline and runs in about a second. */
+export const FIRST_SAMPLE = 'sentinel2-bengaluru-north'
+
 export const DOMAIN_SHORT: Record<string, string> = { vhr: 'LEVIR-CD · 0.5 m', sentinel2: 'Sentinel-2 · 10 m' }
 
 /** A calendar date such as 2019-03-15, without shifting it through the local time zone. */

@@ -1,12 +1,14 @@
-import { BarChart3, FlaskConical } from 'lucide-react'
+import { BarChart3, Download, FlaskConical } from 'lucide-react'
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import { CityChart } from '../components/CityChart'
 import { BenchmarkSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
-import { Button, Card, EmptyState, ErrorBanner, PageHeader, Tag } from '../components/ui'
+import { Button, Card, cx, EmptyState, ErrorBanner, Meter, PageHeader, Tag } from '../components/ui'
 import { api } from '../lib/api'
 import { dateTime, MODEL_COLORS, num, params, pct } from '../lib/format'
+import { prefersReducedMotion } from '../lib/fresh'
 import { toApiError, useAsync } from '../lib/hooks'
 import type { BenchmarkModel, CrossDomainResult, SampleRun } from '../lib/types'
 
@@ -16,7 +18,7 @@ const LABELS: Record<(typeof METRICS)[number], string> = { precision: 'Precision
 const HEADER = (
   <PageHeader
     title="Model comparison"
-    description="Transformer versus CNN on identical data. Every number on this page is read from evaluation runs executed on this machine — nothing is hard-coded."
+    description="Transformer versus CNN on identical held-out data. Every number is read from a stored evaluation run; nothing is hard-coded."
   />
 )
 
@@ -49,15 +51,30 @@ export function ComparePage() {
       {HEADER}
 
       {bench ? (
-        <div className="space-y-8">
+        <>
+        <nav aria-label="On this page" className="-mt-2 mb-10 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          {[...Object.keys(bench.datasets).map((name) => [name, name]), ...(bench.cross_domain.length ? [['shift', 'Cross-domain']] : []), ['live', 'Live check']].map(([key, label]) => (
+            <button key={key} type="button" className="text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest"
+              onClick={() => document.getElementById(`bench-${key}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })}>
+              {label}
+            </button>
+          ))}
+          {data.figures.metrics_csv && (
+            <a href={data.figures.metrics_csv} download className="flex items-center gap-1.5 text-soft underline decoration-rule-strong underline-offset-4 hover:decoration-forest sm:ml-auto">
+              <Download className="h-3.5 w-3.5" aria-hidden /> All metrics (CSV)
+            </a>
+          )}
+        </nav>
+        <div className="space-y-14">
           {Object.entries(bench.datasets).map(([name, ds]) => (
-            <section key={name} aria-label={`${name} benchmark`}>
-              <h2 className="mb-3 font-serif text-2xl font-medium text-ink">{DATASET_TITLES[name] ?? name}</h2>
+            <section key={name} id={`bench-${name}`} className="scroll-mt-6" aria-label={`${name} benchmark`}>
+              <h2 className="font-serif text-3xl font-medium leading-tight text-ink">{DATASET_TITLES[name] ?? name}</h2>
               <BenchmarkSection dataset={name} evaluation={ds.evaluation} models={ds.models} generated={bench.generated_utc} figures={data.figures} />
             </section>
           ))}
           {bench.cross_domain.length > 0 && <CrossDomainCard rows={bench.cross_domain} oscd={bench.datasets.OSCD?.models ?? []} />}
         </div>
+        </>
       ) : (
         <EmptyState icon={<BarChart3 className="h-8 w-8" />} title="No benchmark has been run yet">
           Train the models, then run <code className="font-mono text-soft">python -m ml.evaluate --cross-domain</code> to evaluate them on the
@@ -65,13 +82,15 @@ export function ComparePage() {
         </EmptyState>
       )}
 
-      <Card className="mt-4" title="In-app check on bundled samples"
+      <div id="bench-live" className="scroll-mt-6 pt-10">
+      <Card title="In-app check on bundled samples"
         subtitle="Runs every available model over the labelled sample pairs of its own imagery domain (a quick live demonstration, not the benchmark)"
         action={<Button variant="primary" loading={running} onClick={runSamples}><FlaskConical className="h-4 w-4" aria-hidden /> Run now</Button>}>
         {sampleRun ? <SampleRunTable run={sampleRun} /> : (
           <p className="text-sm text-muted">No in-app evaluation has been run yet. Press “Run now” to evaluate the models live.</p>
         )}
       </Card>
+      </div>
     </>
   )
 }
@@ -82,9 +101,28 @@ const DATASET_TITLES: Record<string, string> = {
 }
 
 function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: BenchmarkModel[] }) {
+  // the same network before and after it was fine-tuned on Sentinel-2 imagery
+  const pairs = rows.flatMap((before) => {
+    const after = oscd.find((m) => m.family === (before.model.includes('swin') ? 'transformer' : 'cnn'))
+    return after && before.f1 !== null && after.f1 !== null ? [{ before: before.f1, after: after.f1, name: before.display_name, color: MODEL_COLORS[after.model] }] : []
+  })
   return (
+    <section id="bench-shift" className="scroll-mt-6">
     <Card title="Domain shift: does a LEVIR-CD model work on Sentinel-2?"
       subtitle="Same OSCD test cities, models trained only on 0.5 m LEVIR-CD imagery versus models fine-tuned on OSCD">
+      {pairs.length > 0 && (
+        <dl className="mb-6 grid gap-x-10 gap-y-6 md:grid-cols-2">
+          {pairs.map((p) => (
+            <div key={p.name}>
+              <dt className="text-sm text-soft">{p.name}, F1 after fine-tuning</dt>
+              <dd>
+                <span className="tabular mt-1 block font-serif text-3xl text-ink"><span className="text-muted">{pct(p.before, 1)}</span> → {pct(p.after, 1)}</span>
+                <Meter value={p.after} color={p.color} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[620px] text-left text-sm">
           <thead className="eyebrow">
@@ -113,6 +151,7 @@ function CrossDomainCard({ rows, oscd }: { rows: CrossDomainResult[]; oscd: Benc
         are the ones the satellite map uses.
       </p>
     </Card>
+    </section>
   )
 }
 
@@ -124,28 +163,59 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
   const best = (metric: (typeof METRICS)[number]) =>
     models.reduce<BenchmarkModel | null>((top, m) => (m[metric] != null && (top === null || (m[metric] as number) > (top[metric] as number)) ? m : top), null)?.model
 
+  const thresholds = [...new Set(models.map((m) => m.threshold))]
+  const ranked = [...models].sort((a, b) => (b.f1 ?? 0) - (a.f1 ?? 0))
+  const lead = ranked.length > 1 && ranked[0].f1 != null && ranked[1].f1 != null ? (ranked[0].f1 - ranked[1].f1) * 100 : null
+
   return (
     <>
-      <Card title={`${dataset} test split`} subtitle={`${models[0]?.num_images ? `${num(models[0].num_images)} held-out test cities` : `${num(models[0]?.num_patches)} held-out patches`} · ${evaluation ?? ''} · threshold ${models[0]?.threshold} · evaluated ${dateTime(generated)}`}>
-        <div className="h-72 w-full">
+      {lead !== null && (
+        <p className="mb-6 mt-3 max-w-3xl text-[1.0625rem] leading-relaxed text-soft">
+          {ranked[0].display_name} leads by {lead.toFixed(1)} points of F1, with {(ranked[0].parameters / ranked[1].parameters).toFixed(0)}× the parameters
+          and {(ranked[0].latency_ms_median / ranked[1].latency_ms_median).toFixed(1)}× the time per tile.
+        </p>
+      )}
+      <Card title={`${dataset} test split`} subtitle={`${models[0]?.num_images ? `${num(models[0].num_images)} held-out test cities` : `${num(models[0]?.num_patches)} held-out patches`} · ${evaluation ?? ''} · ${thresholds.length === 1 ? `threshold ${thresholds[0]}` : 'each model at its validation-selected threshold'} · evaluated ${dateTime(generated)}`}>
+        <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-[17rem_minmax(0,1fr)]">
+        <dl className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1">
+          {ranked.map((m) => (
+            <div key={m.model}>
+              <dt className="flex items-center gap-2 text-sm text-soft"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: MODEL_COLORS[m.model] ?? '#5f6961' }} aria-hidden />{m.display_name}</dt>
+              <dd>
+                <span className="tabular mt-1 block font-serif text-4xl text-ink">{pct(m.f1, 1)} <span className="font-sans text-sm text-muted">F1</span></span>
+                <Meter value={m.f1 ?? 0} color={MODEL_COLORS[m.model]} />
+                <span className="tabular mt-2 block text-xs text-muted">IoU {pct(m.iou, 1)} · {params(m.parameters)} params · threshold {m.threshold}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="h-72 min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid stroke="#d8dacf" vertical={false} />
-              <XAxis dataKey="metric" stroke="#525c54" fontSize={12} tickLine={false} />
+              <XAxis dataKey="metric" stroke="#525c54" fontSize={11} tickLine={false} interval={0} />
               <YAxis domain={[0, 100]} stroke="#525c54" fontSize={12} tickLine={false} unit="%" />
               <Tooltip cursor={{ fill: 'rgb(229 232 222 / 0.6)' }} contentStyle={{ background: '#fbfaf6', border: '1px solid #b9bfb1', borderRadius: 4, color: '#242a26', fontSize: 12 }}
                 formatter={(value) => `${Number(value).toFixed(2)}%`} />
-              <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
-              {models.map((m) => (
+              <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
+              {ranked.map((m) => (
                 <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44}
                   animationDuration={700} animationEasing="ease-out" />
               ))}
             </BarChart>
           </ResponsiveContainer>
         </div>
+        </div>
+        <p className="mt-4 text-xs text-muted">Most pixels never change, so accuracy is high for every model. F1 and IoU say more about change detection.</p>
       </Card>
 
-      <Card className="mt-4" title="Benchmark table">
+      {models.some((m) => m.per_city?.length) && (
+        <Card className="mt-5" title="Results differ from city to city" subtitle="F1 for each held-out test city. “Really changed” is the labelled share of changed pixels">
+          <CityChart models={models} />
+        </Card>
+      )}
+
+      <Card className="mt-5" title="Benchmark table">
         <div className="overflow-x-auto">
           <table className="tabular w-full min-w-[760px] text-left text-sm">
             <thead className="eyebrow">
@@ -158,11 +228,11 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
               </tr>
             </thead>
             <tbody>
-              {models.map((m) => (
+              {ranked.map((m) => (
                 <tr key={m.model} className="border-b border-rule last:border-0">
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-2 font-medium text-ink">
-                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: MODEL_COLORS[m.model] ?? '#5f6961' }} /> {m.display_name}
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: MODEL_COLORS[m.model] ?? '#5f6961' }} aria-hidden /> {m.display_name}
                     </div>
                     <div className="mt-0.5 font-mono text-[11px] text-subtle">{m.checkpoint}</div>
                   </td>
@@ -183,18 +253,18 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
         </p>
       </Card>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {models.map((m) => {
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {ranked.map((m) => {
           const [[tn, fp], [fn, tp]] = m.confusion_matrix.matrix
           return (
-            <Card key={m.model} title={`Confusion matrix — ${m.display_name}`} subtitle="Pixels, rows = ground truth">
+            <Card key={m.model} title={`Confusion matrix — ${m.display_name}`} subtitle="Pixels, rows = ground truth. Percentages are shares of each row">
               <table className="tabular w-full border-separate border-spacing-1 text-center text-sm">
                 <thead><tr><th /><th className="text-xs font-medium text-muted">Pred: no change</th><th className="text-xs font-medium text-muted">Pred: change</th></tr></thead>
                 <tbody>
                   <tr><th className="pr-2 text-right text-xs font-medium text-muted">True: no change</th>
-                    <td className="rounded bg-sage px-2 py-3">{num(tn)}</td><td className="rounded bg-bad/15 px-2 py-3">{num(fp)}</td></tr>
+                    <Cell className="bg-sage" value={tn} of={tn + fp} /><Cell className="bg-bad/15" value={fp} of={tn + fp} /></tr>
                   <tr><th className="pr-2 text-right text-xs font-medium text-muted">True: change</th>
-                    <td className="rounded bg-info/15 px-2 py-3">{num(fn)}</td><td className="rounded bg-ok/15 px-2 py-3">{num(tp)}</td></tr>
+                    <Cell className="bg-info/15" value={fn} of={fn + tp} /><Cell className="bg-ok/15" value={tp} of={fn + tp} /></tr>
                 </tbody>
               </table>
               {figures[`${m.model}_examples`] && (
@@ -208,6 +278,15 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
         })}
       </div>
     </>
+  )
+}
+
+function Cell({ value, of, className }: { value: number; of: number; className: string }) {
+  return (
+    <td className={cx('rounded px-2 py-3', className)}>
+      <span className="block text-ink">{num(value)}</span>
+      <span className="block text-xs text-soft">{of ? pct(value / of, 1) : 'n/a'}</span>
+    </td>
   )
 }
 

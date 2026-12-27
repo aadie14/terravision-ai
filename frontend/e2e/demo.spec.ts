@@ -245,3 +245,37 @@ test('11 the bundled Bengaluru pair runs offline straight from New Analysis', as
   await expect(page.getByText(/Background map unavailable offline/)).toBeVisible()
   await expect(page.locator('.leaflet-image-layer')).toHaveCount(2) // later image and change overlay
 })
+
+test('12 dashboard, benchmarks and research work offline, on desktop and mobile', async ({ page, baseURL }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const host = new URL(baseURL!).host
+  await page.route((url) => url.protocol.startsWith('http') && url.host !== host, (route) => route.abort())
+  const sideways = () => page.evaluate(() => { const m = document.querySelector('main')!; return m.scrollWidth - m.clientWidth })
+  for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'mobile']] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'How far to trust it' })).toBeVisible()
+    await expect(page.getByRole('img', { name: /Map of India/ })).toBeVisible()
+    await page.screenshot({ path: shot(`22_dashboard_${name}`) })
+    expect(await sideways()).toBe(0)
+
+    await page.getByRole('link', { name: 'Compare', exact: true }).click()
+    await expect(page).toHaveURL(/\/compare$/)
+    // the legend follows the bars: transformer first
+    const legend = page.locator('.recharts-legend-item-text')
+    await expect(legend).toHaveText(['Siamese Swin Transformer', 'FC-Siam-diff (CNN baseline)', 'Siamese Swin Transformer (Sentinel-2)', 'FC-Siam-diff CNN (Sentinel-2)'])
+    await page.getByRole('button', { name: 'OSCD', exact: true }).click()
+    await expect(page.getByRole('heading', { name: /OSCD — real Sentinel-2/ })).toBeInViewport()
+    await expect(page.getByRole('rowheader', { name: 'Montpellier' })).toBeVisible()
+    await page.screenshot({ path: shot(`23_benchmarks_${name}`) })
+    expect(await sideways()).toBe(0)
+
+    await page.getByRole('link', { name: 'Architecture and literature' }).click()
+    await expect(page).toHaveURL(/\/research$/)
+    await expect(page.getByRole('heading', { name: 'Siamese Swin Transformer (Sentinel-2)' })).toBeVisible()
+    await page.screenshot({ path: shot(`24_research_${name}`) })
+    expect(await sideways()).toBe(0)
+  }
+  expect(errors).toEqual([])
+})
