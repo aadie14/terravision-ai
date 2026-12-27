@@ -31,7 +31,19 @@ export function Card({ children, className, title, action, subtitle }: {
   )
 }
 
-export function StatCard({ label, value, hint, icon, tone = 'default' }: {
+/** A share of 100% as a thin bar. The number beside it carries the value, so the bar is hidden from screen readers. */
+export function Meter({ value, color = 'var(--color-forest)' }: { value: number; color?: string }) {
+  return (
+    <span className="meter mt-2 block h-1 overflow-hidden rounded-sm bg-sage" aria-hidden>
+      <span className="block h-full rounded-sm" style={{ background: color, transform: `scaleX(${Math.min(1, Math.max(0, value))})` }} />
+    </span>
+  )
+}
+
+export function StatCard({ label, value, hint, icon, meter, meterColor, tone = 'default' }: {
+  /** 0 to 1: also draw the value as a bar */
+  meter?: number | null
+  meterColor?: string
   label: string
   value: ReactNode
   hint?: ReactNode
@@ -54,7 +66,8 @@ export function StatCard({ label, value, hint, icon, tone = 'default' }: {
       <div className={cx('mt-2 font-serif text-[2rem] font-medium leading-tight tracking-tight', tones[tone])} data-testid={`stat-${label}`}>
         {value}
       </div>
-      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+      {meter != null && <Meter value={meter} color={meterColor} />}
+      {hint && <div className="mt-1.5 text-xs text-muted">{hint}</div>}
     </div>
   )
 }

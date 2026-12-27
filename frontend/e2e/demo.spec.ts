@@ -192,3 +192,39 @@ test('09 Bengaluru Sentinel-2 pair now produces detections with the Sentinel-2 m
   await page.waitForTimeout(2500)
   await page.screenshot({ path: shot('21_bengaluru_sentinel2_model_on_map'), fullPage: true })
 })
+
+test('10 the reveal plays once for a new result and never again', async ({ page }) => {
+  const skip = page.getByRole('button', { name: 'Skip animation' })
+  await page.goto('/new?source=sample')
+  await page.getByRole('button', { name: /north Bengaluru/ }).click()
+  await page.getByRole('button', { name: /run change detection/i }).click()
+  await expect(skip).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId('stat-Changed pixels')).toContainText('%') // figures do not wait for the animation
+  await expect(skip).toHaveCount(0, { timeout: 10_000 }) // ends by itself
+  const url = page.url()
+
+  // a threshold change, a refresh and a later visit must all show the finished state directly
+  const replayed = async (act: () => Promise<unknown>) => {
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: boolean }
+      w.seen = false
+      new MutationObserver(() => { if (document.body.innerText.includes('Skip animation')) w.seen = true }).observe(document.body, { childList: true, subtree: true })
+    })
+    await act()
+    await page.waitForTimeout(1500)
+    return page.evaluate(() => (window as unknown as { seen?: boolean }).seen ?? false)
+  }
+  const before = await page.getByTestId('stat-Changed pixels').innerText()
+  expect(await replayed(async () => {
+    await page.locator('#res-threshold').fill('0.6')
+    await expect(page.getByTestId('stat-Changed pixels')).not.toHaveText(before, { timeout: 15_000 })
+  })).toBe(false)
+  expect(await replayed(async () => {
+    await page.getByRole('link', { name: 'Analysis History' }).click()
+    await page.locator(`a[href="${new URL(url).pathname}"]`).click()
+    await expect(page.getByTestId('stat-Changed pixels')).toBeVisible()
+  })).toBe(false)
+  await page.reload()
+  await expect(page.getByTestId('stat-Changed pixels')).toBeVisible()
+  await expect(skip).toHaveCount(0)
+})

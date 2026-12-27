@@ -96,8 +96,10 @@ export function ResultSkeleton() {
     <SkeletonRegion label="Loading analysis…">
       <Bone className="h-10 w-96 max-w-full" />
       <Bone className="mb-9 mt-4 h-4 w-64" />
-      <StatBones count={5} className="lg:grid-cols-5" />
-      <Panel className="mt-6"><Bone className="mb-3 h-7 w-3/5" delay={2} /><Bone className="aspect-[16/10] w-full" delay={3} /></Panel>
+      <div className="grid items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <Panel><Bone className="mb-3 h-7 w-3/5" delay={1} /><Bone className="aspect-square max-h-[74vh] w-full" delay={2} /></Panel>
+        <StatBones count={6} className="" />
+      </div>
     </SkeletonRegion>
   )
 }

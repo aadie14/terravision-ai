@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CompareSlider } from '../components/CompareSlider'
 import { FileDrop, validateFile } from '../components/FileDrop'
+import { CHANGE_RGB, tintPixels } from '../components/maskOverlay'
 import { ModelSelect } from '../components/ModelSelect'
 import { bboxSizeKm } from '../components/maps'
 import { ErrorBanner, StatusBadge } from '../components/ui'
 import { ApiError, api, artifactUrl, downloadUrl } from '../lib/api'
+import { markStarted, takeStarted } from '../lib/fresh'
 import { area, bytes, params, pct, seconds } from '../lib/format'
 import { fixtures, mockApi, renderApp } from './helpers'
 
@@ -97,6 +99,43 @@ describe('components', () => {
     expect(retried).toBe(1)
     render(<StatusBadge status="failed" />)
     expect(screen.getByText('failed')).toBeInTheDocument()
+  })
+})
+
+describe('change overlay and one-time reveal', () => {
+  it('tints changed pixels amber and darkens only the unchanged pixels around them', () => {
+    // 4x1 black-and-white mask: changed, unchanged neighbour, unchanged, unchanged
+    const px = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255])
+    tintPixels(px, 4, 1, 'mask', CHANGE_RGB, true)
+    expect([...px.slice(0, 4)]).toEqual([...CHANGE_RGB, 255])
+    expect(px[7]).toBeGreaterThan(0)
+    expect(px[11]).toBe(0)
+    expect(px[15]).toBe(0)
+  })
+  it('reads changed pixels from opacity for transparent map layers', () => {
+    const px = new Uint8ClampedArray([255, 59, 92, 255, 0, 0, 0, 0])
+    tintPixels(px, 2, 1, 'layer', CHANGE_RGB, false)
+    expect([...px]).toEqual([...CHANGE_RGB, 255, ...CHANGE_RGB, 0])
+  })
+  it('reports a started analysis as new exactly once', () => {
+    markStarted('x')
+    expect(takeStarted('x')).toBe(true)
+    expect(takeStarted('x')).toBe(false)
+    expect(takeStarted('never-started')).toBe(false)
+  })
+  it('skips the reveal when reduced motion is preferred', () => {
+    let ended = 0
+    render(<CompareSlider before="/a.png" after="/b.png" intro onIntroEnd={() => { ended += 1 }} />) // jsdom has no matchMedia
+    expect(ended).toBe(1)
+  })
+  it('ends the reveal as soon as the slider is used', () => {
+    let ended = 0
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    render(<CompareSlider before="/a.png" after="/b.png" intro introReady={false} onIntroEnd={() => { ended += 1 }} />)
+    expect(screen.getByAltText('T1 · before')).toHaveStyle({ clipPath: 'inset(0 0% 0 0)' })
+    fireEvent.change(screen.getByLabelText('Before / after comparison position'), { target: { value: '30' } })
+    expect(ended).toBe(1)
+    vi.unstubAllGlobals()
   })
 })
 

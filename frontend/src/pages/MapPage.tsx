@@ -4,11 +4,13 @@ import { useNavigate } from 'react-router-dom'
 
 import { bboxSizeKm, GeoMap } from '../components/maps'
 import { WorkspaceSkeleton } from '../components/Skeleton'
+import { useTintedOverlay } from '../components/maskOverlay'
 import { useToast } from '../components/Toasts'
 import { Disclosure } from '../components/Disclosure'
 import { Button, Card, cx, ErrorBanner, Field, inputClass, Tag, WarningList } from '../components/ui'
 import { api, ApiError, artifactUrl } from '../lib/api'
 import { dateTime, modelLabel } from '../lib/format'
+import { markStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { AnalysisSummary, BBox, Bounds, GeocodeResult, Scene, ScenePreview } from '../lib/types'
 
@@ -45,6 +47,7 @@ export function SatellitePanel() {
   const checkCard = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState<{ key: string; data: ScenePreview } | null>(null)
   const [shown, setShown] = useState<{ id: string; bounds: Bounds } | null>(null)
+  const change = useTintedOverlay(shown ? artifactUrl(shown.id, 'map_overlay') : null, { source: 'layer' })
 
   // bring the check step into view once, when its images arrive
   useEffect(() => { checkCard.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [seen])
@@ -139,6 +142,7 @@ export function SatellitePanel() {
     try {
       const created = await api.retrieveScenes(request())
       notify('success', 'Imagery retrieved — running change detection.')
+      markStarted(created.id)
       navigate(`/results/${created.id}`)
     } catch (err) {
       const apiError = toApiError(err)
@@ -220,7 +224,7 @@ export function SatellitePanel() {
               onDrawn={(bbox) => { setAoi(bbox); setDrawing(false); setCandidates(null) }}
               overlays={shown ? [
                 { key: `t2-${shown.id}`, url: artifactUrl(shown.id, 'map_t2'), bounds: shown.bounds, opacity: 1 },
-                { key: `mask-${shown.id}`, url: artifactUrl(shown.id, 'map_overlay'), bounds: shown.bounds, opacity: 0.7 },
+                ...(change.overlay ? [{ key: change.overlay, url: change.overlay, bounds: shown.bounds, opacity: 0.75 }] : []),
               ] : []} />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span>

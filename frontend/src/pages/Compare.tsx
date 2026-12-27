@@ -137,7 +137,8 @@ function BenchmarkSection({ dataset, evaluation, models, generated, figures }: {
                 formatter={(value) => `${Number(value).toFixed(2)}%`} />
               <Legend wrapperStyle={{ fontSize: 12 }} formatter={(label) => <span className="text-soft">{label}</span>} />
               {models.map((m) => (
-                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44} />
+                <Bar key={m.model} dataKey={m.model} name={m.display_name} fill={MODEL_COLORS[m.model] ?? '#5f6961'} radius={[4, 4, 0, 0]} maxBarSize={44}
+                  animationDuration={700} animationEasing="ease-out" />
               ))}
             </BarChart>
           </ResponsiveContainer>

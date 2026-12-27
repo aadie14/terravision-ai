@@ -115,7 +115,7 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
       )}
       {polygons && polygons.features.length > 0 && (
         <GeoJsonLayer key={`p-${polygons.features.length}`} data={polygons} interactive={false}
-          style={{ color: '#f43f5e', weight: 1.5, fillOpacity: 0.1 }} />
+          style={{ color: '#6b430c', weight: 1.2, fillOpacity: 0 }} />
       )}
       {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: '#344b3d', weight: 2, fillOpacity: 0.08 }} />}
       {onDrawn && <RectangleDrawer active={drawing} onDrawn={onDrawn} />}

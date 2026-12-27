@@ -6,6 +6,7 @@ import { Disclosure } from '../components/Disclosure'
 import { IndiaMap } from '../components/IndiaMap'
 import { Bone, DashboardSkeleton } from '../components/Skeleton'
 import { Button, Card, EmptyState, ErrorBanner, StatCard } from '../components/ui'
+import { useTintedOverlay } from '../components/maskOverlay'
 import { api, artifactUrl } from '../lib/api'
 import { dateTime, MODEL_COLORS, num, pct } from '../lib/format'
 import type { AnalysisSummary } from '../lib/types'
@@ -165,6 +166,7 @@ export function OverviewPage() {
 
 function LatestAnalysis({ item }: { item?: AnalysisSummary }) {
   const full = useAsync(() => (item ? api.getResults(item.id).catch(() => null) : Promise.resolve(null)), [item?.id])
+  const change = useTintedOverlay(item ? artifactUrl(item.id, 'mask') : null)
   if (!item) {
     return (
       <Card title="Latest analysis">
@@ -178,7 +180,8 @@ function LatestAnalysis({ item }: { item?: AnalysisSummary }) {
     <Card title="Latest analysis" subtitle={dateTime(item.created_at)}
       action={<Link to={`/results/${item.id}`} className="text-xs text-forest underline decoration-rule-strong underline-offset-4 hover:decoration-forest">Open</Link>}>
       <div className="relative overflow-hidden rounded-2xl border border-rule">
-        <img src={artifactUrl(item.id, 'overlay')} alt="Latest change overlay" className="aspect-[16/9] w-full object-cover" />
+        <img src={artifactUrl(item.id, 't2')} alt="Latest analysed image with predicted change in amber" className="aspect-[16/9] w-full object-cover" />
+        {change.overlay && <img src={change.overlay} alt="" aria-hidden className="fade-in pixelated absolute inset-0 h-full w-full object-cover" style={{ opacity: 0.7 }} />}
       </div>
       <p className="mt-4 truncate text-sm font-semibold text-ink">{found?.primary_district ? `${found.primary_district}, ${found.primary_state}` : 'Location not available from imagery'}</p>
       <p className="tabular mt-1 text-sm text-muted">

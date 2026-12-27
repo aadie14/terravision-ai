@@ -66,14 +66,16 @@ export function LayerViewer({ before, after, layers }: { before: string; after: 
           <button type="button" className={button} aria-label="Reset view" onClick={() => setView({ zoom: 1, x: 0, y: 0 })}><RotateCcw className="h-3.5 w-3.5" /></button>
         </span>
       </div>
-      <div ref={frame} className={cx('relative overflow-hidden rounded-xl border border-rule bg-well', view.zoom > 1 && 'cursor-grab')}
+      <div ref={frame} className={cx('relative overflow-hidden rounded-xl bg-well', view.zoom > 1 && 'cursor-grab')}
         onPointerDown={(e) => { drag.current = { x: e.clientX - view.x, y: e.clientY - view.y }; e.currentTarget.setPointerCapture(e.pointerId) }}
         onPointerMove={(e) => { if (drag.current) setView(clamp(view.zoom, e.clientX - drag.current.x, e.clientY - drag.current.y)) }}
         onPointerUp={() => { drag.current = null }}>
         <div className="relative origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
-          <img src={base === 'before' ? before : after} alt={`${base} image`} className="block w-full" draggable={false} />
+          <img src={after} alt="after image" aria-hidden={base === 'before'} className="block w-full" draggable={false} />
+          <img src={before} alt="before image" aria-hidden={base === 'after'} draggable={false}
+            className={cx('absolute inset-0 h-full w-full transition-opacity duration-500', base === 'before' ? 'opacity-100' : 'opacity-0')} />
           {layers.filter((l) => on[l.key] && l.src).map((l) => (
-            <img key={l.key} src={l.src} alt={l.label} draggable={false} className="pixelated absolute inset-0 h-full w-full"
+            <img key={l.key} src={l.src} alt={l.label} draggable={false} className="fade-in pixelated absolute inset-0 h-full w-full"
               style={{ opacity: l.opacity ?? 1 }} />
           ))}
         </div>

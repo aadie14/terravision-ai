@@ -7,16 +7,26 @@ import { CompareSlider } from '../components/CompareSlider'
 import { GeoMap } from '../components/maps'
 import { Disclosure } from '../components/Disclosure'
 import { LayerViewer } from '../components/LayerViewer'
-import { useMaskOverlay } from '../components/maskOverlay'
+import { CHANGE_RGB, OUTLINE_RGB, useTintedOverlay } from '../components/maskOverlay'
+import { ScanViewer } from '../components/ScanViewer'
 import { ResultSkeleton, TableSkeleton } from '../components/Skeleton'
 import { useToast } from '../components/Toasts'
 import {
-  Button, Card, cx, EmptyState, ErrorBanner, Field, KeyValue, PageHeader, StatCard, StatusBadge, WarningList,
+  Button, Card, cx, EmptyState, ErrorBanner, Field, KeyValue, Meter, PageHeader, StatCard, StatusBadge, WarningList,
 } from '../components/ui'
 import { api, artifactUrl, downloadUrl } from '../lib/api'
 import { area, dateTime, modelLabel, num, params, pct, seconds } from '../lib/format'
+import { markStarted, prefersReducedMotion, takeStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { AnalysisDetail, AnalysisResults, Metrics, ModelInfo } from '../lib/types'
+
+const CHANGE = `rgb(${CHANGE_RGB.join(' ')})`
+const FAST_POLL_MS = 250
+const FAST_POLLS = 40
+
+/** Keep the whole image in view next to the figures, whatever its proportions. */
+const frame = (width: number | null, height: number | null) =>
+  width && height ? { maxWidth: `max(18rem, calc(74vh * ${(width / height).toFixed(4)}))` } : undefined
 
 export function ResultsIndexPage() {
   const { data, error, loading, reload } = useAsync(() => api.listAnalyses({ limit: 25 }), [], 6000)
@@ -38,12 +48,14 @@ export function ResultsPage() {
   const { id = '' } = useParams()
   const [detail, setDetail] = useState<AnalysisDetail | null>(null)
   const [results, setResults] = useState<AnalysisResults | null>(null)
+  const [fresh, setFresh] = useState(false)
   const [error, setError] = useState<ReturnType<typeof toApiError> | null>(null)
 
   // Poll the analysis until it reaches a terminal state, then fetch the full results once.
   useEffect(() => {
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    let polls = 0
     setDetail(null)
     setResults(null)
     setError(null)
@@ -51,13 +63,17 @@ export function ResultsPage() {
       try {
         const d = await api.getAnalysis(id)
         if (cancelled) return
-        setDetail(d)
         if (d.status === 'completed') {
           const r = await api.getResults(id)
-          if (!cancelled) setResults(r)
+          if (cancelled) return
+          // new only if this page watched it finish, or it was started in this tab and has not been shown yet
+          setFresh(takeStarted(id) || polls > 0)
+          setResults(r)
         } else if (d.status !== 'failed') {
-          timer = setTimeout(tick, 1000)
+          // most runs take well under a second: look often at first, so the result is not kept waiting
+          timer = setTimeout(tick, polls++ < FAST_POLLS ? FAST_POLL_MS : 1000)
         }
+        setDetail(d)
       } catch (err) {
         if (!cancelled) setError(toApiError(err))
       }
@@ -93,24 +109,29 @@ export function ResultsPage() {
     return (
       <>
         <PageHeader title={detail.name || 'Analysis'} description={<StatusBadge status={detail.status} />} />
-        <Card>
-          <div className="py-8 text-center">
-            <p className="text-sm font-medium text-ink">
+        <div className={STAGE}>
+          <Card title="Image pair" subtitle={detail.status === 'queued' ? 'Waiting to be analysed' : 'The model is comparing the two dates'}>
+            <div className="mx-auto" style={frame(detail.width, detail.height)}>
+              <ScanViewer before={artifactUrl(id, 't1')} after={artifactUrl(id, 't2')} width={detail.width} height={detail.height} running={detail.status === 'running'} />
+            </div>
+          </Card>
+          <div className="border-t border-ink/60 pt-4" aria-live="polite">
+            <p className="font-serif text-2xl font-medium leading-snug text-ink">
               {detail.status === 'queued' ? 'Waiting for the inference worker…' : `Running ${modelLabel(detail.model_key)} inference…`}
             </p>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-2 text-sm text-muted">
               {detail.width}×{detail.height}px · sliding-window tiles · this page updates automatically
             </p>
-            <div className="mx-auto mt-5 h-1.5 w-72 max-w-full overflow-hidden rounded-full bg-sage" role="progressbar" aria-label="Analysis in progress">
-              <div className="progress-indeterminate h-full w-1/3 rounded-full bg-forest" />
+            <div className="mt-6 h-0.5 w-full overflow-hidden bg-sage" role="progressbar" aria-label="Analysis in progress">
+              <div className="progress-indeterminate h-full w-1/3 bg-forest" />
             </div>
           </div>
-        </Card>
+        </div>
         <WarningBlock detail={detail} />
       </>
     )
   }
-  return <ResultsView key={id} initial={results} />
+  return <ResultsView key={id} initial={results} fresh={fresh} />
 }
 
 function WarningBlock({ detail }: { detail: AnalysisDetail }) {
@@ -118,9 +139,12 @@ function WarningBlock({ detail }: { detail: AnalysisDetail }) {
   return warnings.length ? <div className="mt-4"><WarningList warnings={warnings} /></div> : null
 }
 
+/** Image on the left, figures and controls beside it. Shared by the running and the finished state, so the image stays put. */
+const STAGE = 'grid items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
+
 type View = 'layers' | 'slider' | 'side' | 'overlay' | 'mask' | 'confidence' | 'uncertainty' | 'truth' | 'map'
 
-function ResultsView({ initial }: { initial: AnalysisResults }) {
+function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: boolean }) {
   const navigate = useNavigate()
   const { notify } = useToast()
   const [data, setData] = useState(initial)
@@ -130,6 +154,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
   const [version, setVersion] = useState(0)
   const [updating, setUpdating] = useState(false)
   const [showOverlay, setShowOverlay] = useState(true)
+  const [intro, setIntro] = useState(() => fresh && !prefersReducedMotion()) // the one-time reveal; any interaction ends it
   const models = useAsync(() => api.models(), [])
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -137,7 +162,10 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
   const id = analysis.id
   const has = (name: string) => analysis.artifacts.includes(name)
   const url = (name: string) => artifactUrl(id, name, version)
-  const { overlay } = useMaskOverlay(url('mask'))
+  const input = (name: string) => artifactUrl(id, name) // does not depend on the threshold: never reloaded
+  const { overlay, failed: overlayFailed } = useTintedOverlay(url('mask'), { keep: true })
+  const { overlay: outline } = useTintedOverlay(has('outline') && view === 'layers' ? url('outline') : null, { source: 'layer', rgb: OUTLINE_RGB, halo: false, keep: true })
+  const { overlay: mapOverlay } = useTintedOverlay(results.geospatial && view === 'map' ? url('map_overlay') : null, { source: 'layer', keep: true })
   const polygons = useAsync<GeoJSON.FeatureCollection | null>(async () => {
     if (!has('regions_geojson')) return null
     const response = await fetch(url('regions_geojson'))
@@ -145,6 +173,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
   }, [id, version])
 
   const applyThreshold = (value: number, minRegion?: number) => {
+    setIntro(false)
     setThreshold(value)
     if (debounce.current) clearTimeout(debounce.current)
     debounce.current = setTimeout(async () => {
@@ -191,41 +220,20 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           </span>
         }
         actions={<RerunMenu analysisId={id} currentModel={results.model.key} models={models.data?.models ?? []}
-          onStarted={(newId) => navigate(`/results/${newId}`)} />}
+          onStarted={(newId) => { markStarted(newId); navigate(`/results/${newId}`) }} />}
       />
 
       {warnings.length > 0 && <div className="mb-4"><WarningList warnings={warnings} /></div>}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard label="Changed area" tone="accent" value={changedM2 === null ? 'n/a' : `${(changedM2 / 1e4).toFixed(2)} ha`}
-          hint={changedM2 === null ? 'needs georeferencing or a pixel size' : `${(changedM2 / 1e6).toFixed(4)} km² · predicted`} />
-        <StatCard label="Changed pixels" tone="accent" value={`${stats.changed_percent.toFixed(2)}%`}
-          hint={`${num(stats.changed_pixels)} of ${num(stats.total_pixels)} analysed px`} />
-        <StatCard label="Detected regions" value={num(stats.region_count)}
-          hint={results.min_region_pixels ? `regions under ${results.min_region_pixels} px removed` : 'connected areas of change'} />
-        <StatCard label="Mean probability" value={pct(stats.mean_probability_in_change, 1)} hint="inside predicted change; not calibrated" />
-        <StatCard label="Location" value={<span className="text-base">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
-          hint={results.location ? `${results.location.primary_state} · from image coordinates` : analysis.inputs.location?.state ? `${analysis.inputs.location.state} · declared by user` : 'no georeferencing'} />
-      </div>
-      {results.metrics && (
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <StatCard label="F1-score" tone="ok" value={pct(results.metrics.f1)} hint="vs the ground-truth mask you supplied" />
-          <StatCard label="IoU" tone="ok" value={pct(results.metrics.iou)} hint="intersection over union" />
-        </div>
-      )}
-      <p className="mt-2 text-xs text-subtle">
-        {results.inference.tiles} tiles · {seconds(results.inference.seconds)} on {results.inference.device.toUpperCase()}
-        {results.metrics ? '' : ' · No ground-truth mask, so precision, recall, F1 and IoU are unavailable.'}
-      </p>
-
-      <div className="mt-5 space-y-5">
+      <div className="space-y-8">
+        <div className={STAGE}>
         <Card
           title="Visual comparison"
           action={updating ? <span className="flex items-center gap-1.5 text-xs text-muted"><RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />updating</span> : undefined}
         >
           <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Result view">
             {views.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => { setIntro(false); setView(key) }}
                 className={cx('rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                   view === key ? 'bg-sage text-forest' : 'text-soft hover:bg-sage/60')}>
                 {label}
@@ -233,29 +241,31 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             ))}
           </div>
 
+          <div key={view} className={cx('mx-auto', !intro && 'fade-in')} style={['side', 'truth', 'map'].includes(view) ? undefined : frame(results.image.width, results.image.height)}>
           {view === 'layers' && (
-            <LayerViewer key={version} before={url('t1')} after={url('t2')} layers={[
-              { key: 'overlay', label: 'Change overlay (red)', src: overlay ?? '', on: true, opacity },
-              { key: 'outline', label: 'Region boundaries', src: has('outline') ? url('outline') : '', on: true },
+            <LayerViewer before={input('t1')} after={input('t2')} layers={[
+              { key: 'overlay', label: 'Change overlay (amber)', src: overlay ?? '', on: true, opacity },
+              { key: 'outline', label: 'Region boundaries', src: outline ?? '', on: true },
               { key: 'mask', label: 'Binary mask', src: url('mask'), opacity },
-              { key: 'probability', label: 'Probability', src: url('confidence'), opacity },
-              ...(has('uncertainty') ? [{ key: 'uncertainty', label: 'Uncertainty', src: url('uncertainty'), opacity }] : []),
+              { key: 'probability', label: 'Probability', src: input('confidence'), opacity },
+              ...(has('uncertainty') ? [{ key: 'uncertainty', label: 'Uncertainty', src: input('uncertainty'), opacity }] : []),
             ]} />
           )}
           {view === 'slider' && (
-            <CompareSlider before={url('t1')} after={url('t2')} overlay={showOverlay && overlay ? { src: overlay, opacity } : null} />
+            <CompareSlider before={input('t1')} after={input('t2')} overlay={showOverlay && overlay ? { src: overlay, opacity } : null}
+              intro={intro} introReady={overlay !== null || overlayFailed} onIntroEnd={() => setIntro(false)} />
           )}
           {view === 'side' && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Figure src={url('t1')} caption="T1 · before" />
-              <Figure src={url('t2')} caption="T2 · after" overlay={showOverlay && overlay ? { src: overlay, opacity } : null} />
+              <Figure src={input('t1')} caption="T1 · before" />
+              <Figure src={input('t2')} caption="T2 · after" overlay={showOverlay && overlay ? { src: overlay, opacity } : null} />
             </div>
           )}
-          {view === 'overlay' && <Figure src={url('t2')} caption="T2 with predicted change" overlay={overlay ? { src: overlay, opacity } : null} />}
+          {view === 'overlay' && <Figure src={input('t2')} caption="T2 with predicted change" overlay={overlay ? { src: overlay, opacity } : null} />}
           {view === 'mask' && <Figure src={url('mask')} caption={`Binary change mask · threshold ${results.threshold.toFixed(2)}`} pixelated />}
           {view === 'confidence' && (
             <>
-              <Figure src={url('confidence')} caption="Change probability (model confidence)" />
+              <Figure src={input('confidence')} caption="Change probability (model confidence)" />
               <div className="mt-2 flex items-center gap-2 text-xs text-muted">
                 <span>0.0</span>
                 <div className="h-2 flex-1 rounded-full" style={{ background: 'linear-gradient(90deg,#000004,#420a68,#932667,#dd513a,#fca50a,#fcffa4)' }} />
@@ -265,13 +275,13 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
           )}
           {view === 'uncertainty' && (
             <>
-              <Figure src={url('uncertainty')} caption="Uncertainty: entropy of the change probability (bright = probability near 0.5)" />
+              <Figure src={input('uncertainty')} caption="Uncertainty: entropy of the change probability (bright = probability near 0.5)" />
               <p className="mt-2 text-xs text-subtle">Derived from the model&apos;s own probabilities, which are not calibrated.</p>
             </>
           )}
           {view === 'truth' && has('ground_truth') && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Figure src={url('ground_truth')} caption="Ground-truth mask" pixelated />
+              <Figure src={input('ground_truth')} caption="Ground-truth mask" pixelated />
               <div>
                 <Figure src={url('error_map')} caption="Prediction vs ground truth" pixelated />
                 <div className="mt-2 flex flex-wrap gap-3 text-xs text-soft">
@@ -289,8 +299,8 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
                 polygons={showOverlay ? polygons.data : null}
                 height={480}
                 overlays={[
-                  ...(has('map_t2') ? [{ key: `t2-${version}`, url: url('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
-                  ...(showOverlay ? [{ key: `mask-${version}`, url: url('map_overlay'), bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
+                  ...(has('map_t2') ? [{ key: 't2', url: input('map_t2'), bounds: results.geospatial.map_overlay_bounds, opacity: 1 }] : []),
+                  ...(showOverlay && mapOverlay ? [{ key: mapOverlay, url: mapOverlay, bounds: results.geospatial.map_overlay_bounds, opacity }] : []),
                 ]}
               />
               <p className="mt-2 text-xs text-subtle">
@@ -299,7 +309,45 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
             </>
           )}
 
-          <label className="mt-4 flex flex-wrap items-center gap-2 border-t border-rule pt-4 text-xs text-soft">
+          </div>
+        </Card>
+        <div>
+      <div className={cx('grid grid-cols-2 gap-x-5 gap-y-4', fresh && 'arrive')}>
+        <StatCard label="Changed area" tone="accent" value={changedM2 === null ? 'n/a' : `${(changedM2 / 1e4).toFixed(2)} ha`}
+          hint={changedM2 === null ? 'needs georeferencing or a pixel size' : `${(changedM2 / 1e6).toFixed(4)} km² · predicted`} />
+        <StatCard label="Changed pixels" tone="accent" meter={stats.changed_fraction} meterColor={CHANGE} value={`${stats.changed_percent.toFixed(2)}%`}
+          hint={`${num(stats.changed_pixels)} of ${num(stats.total_pixels)} analysed px`} />
+        <StatCard label="Detected regions" value={num(stats.region_count)}
+          hint={results.min_region_pixels ? `regions under ${results.min_region_pixels} px removed` : 'connected areas of change'} />
+        <StatCard label="Mean probability" meter={stats.mean_probability_in_change} value={pct(stats.mean_probability_in_change, 1)} hint="inside predicted change; not calibrated" />
+        <StatCard label="Location" value={<span className="text-base">{results.location?.primary_district ?? analysis.inputs.location?.district ?? 'Not available'}</span>}
+          hint={results.location ? (results.location.primary_state ? `${results.location.primary_state} · from image coordinates` : 'outside the bundled boundaries') : analysis.inputs.location?.state ? `${analysis.inputs.location.state} · declared by user` : 'no georeferencing'} />
+      {results.metrics && (
+        <>
+          <StatCard label="F1-score" tone="ok" meter={results.metrics.f1} meterColor="var(--color-ok)" value={pct(results.metrics.f1)} hint="vs the ground-truth mask you supplied" />
+          <StatCard label="IoU" tone="ok" meter={results.metrics.iou} meterColor="var(--color-ok)" value={pct(results.metrics.iou)} hint="intersection over union" />
+        </>
+      )}
+      </div>
+      <p className="mt-3 text-xs text-subtle">
+        {results.inference.tiles} tiles · {seconds(results.inference.seconds)} on {results.inference.device.toUpperCase()}
+        {results.metrics ? '' : ' · No ground-truth mask, so precision, recall, F1 and IoU are unavailable.'}
+      </p>
+
+
+        <section className="mt-6 border-t border-rule pt-5" aria-label="Adjust the result">
+          <div className="grid gap-5">
+            <Field label={`Threshold · ${threshold.toFixed(2)}`} htmlFor="res-threshold" hint="Re-thresholds the stored probability map; no new inference is run.">
+              <input id="res-threshold" type="range" min={0.05} max={0.95} step={0.01} value={threshold}
+                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-forest" />
+            </Field>
+            <Field label={`Overlay opacity · ${Math.round(opacity * 100)}%`} htmlFor="res-opacity"
+              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-forest" /> <span className="h-2.5 w-2.5 rounded-sm" style={{ background: CHANGE }} aria-hidden /> show change overlay</label>}>
+              <input id="res-opacity" type="range" min={0} max={1} step={0.05} value={opacity}
+                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-forest" />
+            </Field>
+          </div>
+          <label className="mt-5 flex flex-wrap items-center gap-2 text-xs text-soft">
             Ignore changed regions smaller than
             <select aria-label="Minimum region size" value={results.min_region_pixels ?? 0}
               onChange={(e) => applyThreshold(threshold, Number(e.target.value))}
@@ -309,18 +357,9 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
               ))}
             </select>
           </label>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <Field label={`Threshold · ${threshold.toFixed(2)}`} htmlFor="res-threshold" hint="Re-thresholds the stored probability map; no new inference is run.">
-              <input id="res-threshold" type="range" min={0.05} max={0.95} step={0.01} value={threshold}
-                onChange={(e) => applyThreshold(Number(e.target.value))} className="w-full accent-forest" />
-            </Field>
-            <Field label={`Overlay opacity · ${Math.round(opacity * 100)}%`} htmlFor="res-opacity"
-              hint={<label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-forest" /> show change overlay</label>}>
-              <input id="res-opacity" type="range" min={0} max={1} step={0.05} value={opacity}
-                onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-forest" />
-            </Field>
-          </div>
-        </Card>
+        </section>
+        </div>
+        </div>
 
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           <Card title="Report">
@@ -402,6 +441,7 @@ function ResultsView({ initial }: { initial: AnalysisResults }) {
                 </a>
               ))}
             </div>
+            <p className="mt-3 text-xs text-subtle">Exported overlays and the PDF report mark change in red.</p>
             {!results.georeferenced && <p className="mt-3 text-xs text-subtle">GeoTIFF and GeoJSON exports require georeferenced input.</p>}
           </Disclosure>
         </div>
@@ -483,13 +523,14 @@ function MetricsCard({ metrics }: { metrics: Metrics }) {
   const [[tn, fp], [fn, tp]] = metrics.confusion_matrix.matrix
   return (
     <Card title="Accuracy vs ground truth" subtitle="Change class, pixel level">
-      <KeyValue rows={[
-        ['Precision', pct(metrics.precision)],
-        ['Recall', pct(metrics.recall)],
-        ['F1-score', pct(metrics.f1)],
-        ['IoU', pct(metrics.iou)],
-        ['Pixel accuracy', pct(metrics.accuracy)],
-      ]} />
+      <dl className="space-y-3 text-sm">
+        {([['Precision', metrics.precision], ['Recall', metrics.recall], ['F1-score', metrics.f1], ['IoU', metrics.iou], ['Pixel accuracy', metrics.accuracy]] as const).map(([label, value]) => (
+          <div key={label}>
+            <div className="flex justify-between"><dt className="text-muted">{label}</dt><dd className="tabular text-ink">{pct(value)}</dd></div>
+            {value !== null && <Meter value={value} color="var(--color-ok)" />}
+          </div>
+        ))}
+      </dl>
       {metrics.undefined.length > 0 && (
         <p className="mt-2 text-xs text-warn">
           {metrics.undefined.join(', ')} undefined for this pair (zero denominator — e.g. no change pixels in prediction and/or ground truth).

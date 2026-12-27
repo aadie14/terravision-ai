@@ -12,6 +12,7 @@ import { useToast } from '../components/Toasts'
 import { Button, Card, cx, EmptyState, ErrorBanner, Field, PageHeader, Tag } from '../components/ui'
 import { api, ApiError, sampleUrl } from '../lib/api'
 import { DOMAIN_SHORT } from '../lib/format'
+import { markStarted } from '../lib/fresh'
 import { loadPrefs, toApiError, useAsync } from '../lib/hooks'
 import type { Sample } from '../lib/types'
 
@@ -81,6 +82,7 @@ export function NewAnalysisPage() {
             })
           : await api.analyseSample(sampleId!, model, threshold)
       notify('success', 'Analysis queued — inference is starting.')
+      markStarted(created.id)
       navigate(`/results/${created.id}`)
     } catch (err) {
       const apiError = toApiError(err)

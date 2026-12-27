@@ -240,3 +240,88 @@ body {
 .state-shape:not([data-on]):hover {
   fill: #cdd4c5;
 }
+
+/* ---- Analysis: scan, before/after glide, meters. Only transform, opacity and clip-path move. ---- */
+
+/* An amber line with a short trail, sitting on the bottom edge of a layer as large as the image */
+.scan-line::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 16%;
+  border-bottom: 1.5px solid #f0b04a;
+  background: linear-gradient(to bottom, transparent, rgb(226 146 28 / 0.26));
+}
+.scan-after {
+  clip-path: inset(0 0 100% 0);
+}
+.scan-pass {
+  transform: translateY(-100%);
+}
+
+@keyframes scan-pass {
+  0% {
+    transform: translateY(-100%);
+  }
+  50%,
+  50.01% {
+    transform: translateY(0);
+  }
+  50.02% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+/* First pass uncovers the later image, second pass covers it again */
+@keyframes scan-swap {
+  0% {
+    clip-path: inset(0 0 100% 0);
+  }
+  50% {
+    clip-path: inset(0 0 0% 0);
+  }
+  100% {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan-run .scan-pass {
+    animation: scan-pass 4.4s linear infinite;
+    will-change: transform;
+  }
+  .scan-run .scan-after {
+    animation: scan-swap 4.4s linear infinite;
+    will-change: clip-path;
+  }
+}
+
+.slider-glide .slider-before,
+.slider-glide .slider-divider {
+  transition: clip-path 620ms var(--ease-settle), transform 620ms var(--ease-settle);
+}
+
+/* Figures of a new result arrive one after another; the values themselves are final from the first frame */
+.arrive > * {
+  animation: settle 420ms var(--ease-settle) backwards;
+}
+.arrive > :nth-child(2) { animation-delay: 60ms; }
+.arrive > :nth-child(3) { animation-delay: 120ms; }
+.arrive > :nth-child(4) { animation-delay: 180ms; }
+.arrive > :nth-child(5) { animation-delay: 240ms; }
+.arrive > :nth-child(6) { animation-delay: 300ms; }
+.arrive > :nth-child(n + 7) { animation-delay: 360ms; }
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.meter > span {
+  transform-origin: left;
+  transition: transform 500ms var(--ease-settle);
+}
+.arrive .meter > span {
+  animation: grow-x 900ms var(--ease-settle) 300ms backwards;
+}
