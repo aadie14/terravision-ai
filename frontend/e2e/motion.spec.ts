@@ -112,6 +112,48 @@ test('the change layer is uncovered on the first opening of the map only', async
   await expect(page.locator('.layer-wipe, .region-line')).toHaveCount(0)
 })
 
+test('a threshold change moves the outlines on the map even when the number of regions stays the same', async ({ page, request }) => {
+  const { items } = await (await request.get('/api/analyses?limit=100&status=completed')).json()
+  const item = items.find((a: { georeferenced: boolean }) => a.georeferenced)
+  test.skip(!item, 'needs a stored georeferenced analysis')
+  // canned answers: the stored analysis is only read, never re-thresholded
+  const stored = await (await request.get(`/api/analyses/${item.id}/results`)).json()
+  const b = stored.results.geospatial.map_overlay_bounds
+  let shift = 0.2
+  const box = (at: number) => {
+    const x = b.west + (b.east - b.west) * at, y = b.south + (b.north - b.south) * at, w = (b.east - b.west) / 10
+    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + w, y], [x + w, y + w], [x, y + w], [x, y]]] } }
+  }
+  let served = 0
+  await page.route('**/downloads/regions_geojson*', (route) => {
+    served += 1
+    return route.fulfill({ json: { type: 'FeatureCollection', features: [box(shift), box(shift + 0.3)] } })
+  })
+  await page.route('**/threshold', (route) => route.fulfill({ json: { ...stored, results: { ...stored.results, threshold: route.request().postDataJSON().threshold } } }))
+
+  await page.goto(`/results/${item.id}`)
+  await page.getByRole('tab', { name: 'Map' }).click()
+  const outlines = page.locator('.leaflet-overlay-pane path[stroke="#fff3d6"]')
+  await expect(outlines).toHaveCount(2)
+  await page.waitForTimeout(1000) // the map has settled on the area
+  const shapes = () => outlines.evaluateAll((all) => all.map((el) => el.getAttribute('d')))
+  const first = await shapes()
+
+  shift = 0.4
+  await page.locator('#res-threshold').fill('0.61')
+  await expect.poll(shapes).not.toEqual(first)
+  await expect(outlines).toHaveCount(2)
+  await expect(page.locator('.region-line')).toHaveCount(0) // updated in place, without replaying the entrance
+
+  // the same regions again: the very same elements stay on the map
+  await outlines.evaluateAll((all) => all.forEach((el) => el.setAttribute('data-kept', '')))
+  const before = served
+  await page.locator('#res-threshold').fill('0.62')
+  await expect.poll(() => served).toBeGreaterThan(before)
+  await page.waitForTimeout(500)
+  await expect(page.locator('path[data-kept]')).toHaveCount(2)
+})
+
 test('reduced motion: nothing follows, nothing waits, nothing is redrawn', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/research')

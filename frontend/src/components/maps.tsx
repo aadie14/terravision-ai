@@ -137,6 +137,20 @@ function drawRegions(layer: L.GeoJSON) {
   }
 }
 
+const versions = new WeakMap<object, number>()
+let lastVersion = 0
+
+/** One number per collection object. A Leaflet GeoJSON layer never looks at its data again after it was created, so
+ *  new data needs a new layer, and nothing inside the data (such as how many regions it has) tells reliably that it is new. */
+function versionOf(data: object): number {
+  let version = versions.get(data)
+  if (!version) versions.set(data, version = ++lastVersion)
+  return version
+}
+
+// constant, because react-leaflet restyles every outline whenever it is handed a new style object
+const REGION_STYLE = { color: '#fff3d6', weight: 1, opacity: 0.9, fillOpacity: 0 }
+
 const BOUNDARY = '#3a5f78'
 const AREA = '#242a26'
 
@@ -158,6 +172,7 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
   /** Entries for the overlays; the boundary and the selected area add their own. */
   legend?: LegendItem[]
   boundary?: GeoJSON.FeatureCollection | null
+  /** Drawn again whenever this is another object, so pass the same one while nothing has changed */
   polygons?: GeoJSON.FeatureCollection | null
   /** Like `reveal` of a layer: the outlines draw themselves once per name */
   polygonsReveal?: string
@@ -207,9 +222,9 @@ export function GeoMap({ aoi, drawing = false, onDrawn, focus, overlays = [], he
           interactive={false} style={{ color: BOUNDARY, weight: 1.4, fillOpacity: 0, className: 'boundary-line' }} />
       )}
       {polygons && polygons.features.length > 0 && (
-        <GeoJsonLayer key={`p-${polygons.features.length}`} data={polygons} interactive={false}
+        <GeoJsonLayer key={`p-${versionOf(polygons)}`} data={polygons} interactive={false}
           eventHandlers={{ add: (e) => { if (!played.has(polygonsReveal)) drawRegions(e.target as L.GeoJSON); played.add(polygonsReveal) } }}
-          style={{ color: '#fff3d6', weight: 1, opacity: 0.9, fillOpacity: 0 }} />
+          style={REGION_STYLE} />
       )}
       {aoi && <Rectangle bounds={toLatLngBounds(aoi)} pathOptions={{ color: AREA, weight: 3, fillColor: '#fbfaf6', fillOpacity: 0.25 }} />}
       {onDrawn && <RectangleDrawer active={drawing} onDrawn={onDrawn} />}

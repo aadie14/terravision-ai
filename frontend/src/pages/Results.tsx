@@ -173,10 +173,19 @@ function ResultsView({ initial, fresh }: { initial: AnalysisResults; fresh: bool
   const { overlay, failed: overlayFailed } = useTintedOverlay(url('mask'), { keep: true })
   const { overlay: outline } = useTintedOverlay(has('outline') && view === 'layers' ? url('outline') : null, { source: 'layer', rgb: OUTLINE_RGB, halo: false, keep: true })
   const { overlay: mapOverlay } = useTintedOverlay(results.geospatial && view === 'map' ? url('map_overlay') : null, { source: 'layer', keep: true })
+  const regionsSeen = useRef<{ text: string; data: GeoJSON.FeatureCollection } | null>(null)
   const polygons = useAsync<GeoJSON.FeatureCollection | null>(async () => {
     if (!has('regions_geojson')) return null
-    const response = await fetch(url('regions_geojson'))
-    return response.ok ? ((await response.json()) as GeoJSON.FeatureCollection) : null
+    try {
+      const response = await fetch(url('regions_geojson'))
+      if (!response.ok) return null
+      const text = await response.text()
+      // a new threshold often gives the same regions: hand back the same object, and the map has nothing to redraw
+      if (regionsSeen.current?.text !== text) regionsSeen.current = { text, data: JSON.parse(text) as GeoJSON.FeatureCollection }
+      return regionsSeen.current.data
+    } catch {
+      return null // no outlines rather than those of the previous threshold
+    }
   }, [id, version])
 
   const applyThreshold = (value: number, minRegion?: number) => {
